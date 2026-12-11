@@ -1,0 +1,74 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+
+static class RiderPostureCheck
+{
+    // Independently intersect the rendered dorsal skin after Unity has applied
+    // the clip and procedural joints. The runtime queries its imported section.
+    static float SkinHeight(Transform animal,Vector3 seat,Mesh baked){
+        float highest=float.NegativeInfinity;
+        foreach(var skin in animal.GetComponentsInChildren<SkinnedMeshRenderer>()){
+            if(!skin.enabled || skin.name.StartsWith("Acc_") || skin.name.StartsWith("Prop_"))continue;
+            skin.BakeMesh(baked);
+            var vertices=baked.vertices;var tris=baked.triangles;
+            var matrix=animal.worldToLocalMatrix*skin.transform.localToWorldMatrix;
+            for(int i=0;i<vertices.Length;i++)vertices[i]=matrix.MultiplyPoint3x4(vertices[i]);
+            for(int i=0;i<tris.Length;i+=3){
+                var a=vertices[tris[i]];var ab=vertices[tris[i+1]]-a;var ac=vertices[tris[i+2]]-a;var d=seat-a;
+                float det=ab.x*ac.z-ac.x*ab.z;
+                if(Mathf.Abs(det)<.0000001f)continue;
+                float u=(d.x*ac.z-ac.x*d.z)/det,v=(ab.x*d.z-d.x*ab.z)/det;
+                if(u>=-.0001f && v>=-.0001f && u+v<=1.0001f)highest=Mathf.Max(highest,a.y+u*ab.y+v*ac.y);
+            }
+        }
+        return highest;
+    }
+
+    internal static void Run(DownhillRun run,AlpineCourse course,MountainEncounters animals,Action<bool,string> check){
+        const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        var type=typeof(DownhillRun);
+        void Set(string n,object v)=>type.GetField(n,flags).SetValue(run,v);
+        object Get(string n)=>type.GetField(n,flags).GetValue(run);
+        void Pose(float dt)=>type.GetMethod("Pose",flags).Invoke(run,new object[]{dt,true});
+        void Trial(MountainEncounters.Ride ride){
+            Set("testRide",ride);Set("testResort",false);
+            type.GetMethod("ApplyTrial",flags).Invoke(run,new object[]{true});
+        }
+        var skier=(Transform)Get("rider");var pelvis=skier.Find("Hips");var baked=new Mesh();
+        try{
+            foreach(var ride in new[]{MountainEncounters.Ride.Penguin,MountainEncounters.Ride.Yeti}){
+                Trial(ride);
+                Transform animal=animals.AnimalRoot(ride==MountainEncounters.Ride.Yeti?1:0);
+                foreach(bool flight in new[]{false,true}){
+                    Set("airborne",flight);Set("h",flight?2f:0f);Set("vy",flight?2f:0f);
+                    foreach(float time in new[]{.09f,.27f,.53f}){
+                        Set("airTime",time);
+                        for(int k=0;k<10;k++){
+                            animals.Advance(.02f,26,0);Pose(.02f);
+                        }
+                        var p=animal.InverseTransformPoint(pelvis.position);
+                        float gap=p.y-SkinHeight(animal,p,baked);
+                        check(gap>=.075f && gap<=.22f,$"Mounted pelvis {ride}, flight={flight}, t={time}: skin distance {gap:F3} m");
+                    }
+                }
+            }
+        }finally{UnityEngine.Object.DestroyImmediate(baked);}
+        Trial(MountainEncounters.Ride.None);
+        Set("poleStrength",1f);Set("polePhase",.18f);Pose(.02f);
+        var shaft=skier.Find("RacePoleL joint");var tip=shaft.Find("Pole tip L");
+        Set("polePhase",.23f);Pose(.02f);
+        var anchor=tip.position;
+        check(Mathf.Abs(anchor.y-course.SnowHeight(anchor.x,anchor.z))<.015f,"Pole tip reaches rendered snow on plant");
+        var before=skier.InverseTransformPoint(shaft.position);
+        Set("z",(float)Get("z")+.24f);Set("polePhase",.42f);Pose(.02f);
+        float tipDrift=Vector3.Distance(anchor,tip.position);
+        float handStroke=Vector3.Distance(before,skier.InverseTransformPoint(shaft.position));
+        check(tipDrift<.018f && handStroke>.07f,
+            $"Pole push: planted tip drift {tipDrift:F3} m, grip stroke relative to skier {handStroke:F3} m");
+        Set("polePhase",.76f);Pose(.02f);
+        var released=tip.position;
+        check(released.y-course.SnowHeight(released.x,released.z)>.025f,"Pole clears snow during arm recovery");
+        Trial(MountainEncounters.Ride.None);
+    }
+}
