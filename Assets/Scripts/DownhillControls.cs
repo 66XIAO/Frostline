@@ -115,7 +115,9 @@ public sealed partial class DownhillRun
         if(!leftPresent){leftId=-1;leftStick=Vector2.zero;}
         if(!rightPresent){rightId=-1;rightStick=Vector2.zero;charging=false;jumpStroke=0;}
         edge=leftId>=0?leftStick.x:(Input.GetKey(KeyCode.D)||Input.GetKey(KeyCode.RightArrow)?1:0)-(Input.GetKey(KeyCode.A)||Input.GetKey(KeyCode.LeftArrow)?1:0);
-        brake=leftStick.y<-.55f||Input.GetKey(KeyCode.S);
+        brake=leftStick.y<-.55f||Input.GetKey(KeyCode.S)||Input.GetKey(KeyCode.DownArrow);
+        streamline=brake?0:Input.GetKey(KeyCode.W)||Input.GetKey(KeyCode.UpArrow)?1:
+            Mathf.InverseLerp(.3f,1,leftStick.y);
         trick=rightStick;
         Vector2 keys=new Vector2((Input.GetKey(KeyCode.L)?1:0)-(Input.GetKey(KeyCode.J)?1:0),
                                  (Input.GetKey(KeyCode.I)?1:0)-(Input.GetKey(KeyCode.K)?1:0));
@@ -270,7 +272,7 @@ public sealed partial class DownhillRun
                 Fill(messageRect,Navy);
                 Text(messageRect,caption,14,Gold,true,TextAnchor.MiddleCenter);
             }
-            Pad(LeftPad,leftStick,L("CARVE / BRAKE","转向 / 刹车"));
+            Pad(LeftPad,leftStick,L("TUCK / BRAKE","上推收身 / 下拉刹车"));
             if(fallen)StrugglePad();
             else Pad(RightPad,rightStick,charging ? L($"POWER  {jumpStroke:P0}",$"蓄力  {jumpStroke:P0}") : airborne ? L("TRICK","特技") : L("JUMP","跳跃"));
         }else if(stage!=Stage.Launch){

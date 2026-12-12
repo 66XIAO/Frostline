@@ -21,7 +21,7 @@ public static class TrailCollection
         "LiftCabin","Massif","FrozenFalls","IceArch"
     };
     public static readonly string[] Companions = {
-        "BirdBody","BirdFin","BearBody","BearPaw","RescueSled"
+        "TrailBirdBody","BirdFin","BearBody","BearPaw","RescueSled"
     };
 
     static Vector3 V(float x,float y,float z) => new Vector3(x,y,z);

@@ -12,7 +12,7 @@ public sealed class TrailCompanion
 
     public TrailCompanion(bool isBear, Transform root, Material material) {
         bear=isBear;
-        body=AlpineModels.Place(bear?"BearBody":"BirdBody",material,root,Vector3.zero);
+        body=AlpineModels.Place(bear?"BearBody":"TrailBirdBody",material,root,Vector3.zero);
         limbs=new Transform[bear?4:2];
         for(int i=0;i<limbs.Length;i++)
             limbs[i]=AlpineModels.Place(bear?"BearPaw":"BirdFin",material,root,Vector3.zero);

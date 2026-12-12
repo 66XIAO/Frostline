@@ -75,7 +75,7 @@ public sealed class ChairliftMountain : MonoBehaviour
     public void Load(Camera camera){
         chase=camera;
         scenery=Resources.Load<Material>("ChairliftMaterial");
-        var data=Resources.Load<TextAsset>("ChairliftMountain");
+        var data=AnimalRig.LegacyPacks?Resources.Load<TextAsset>("ChairliftMountain"):null;
         if(!data){BuildValley();return;}
         if(!scenery) {
             scenery=new Material(Resources.Load<Shader>("SnowColor")){enableInstancing=SystemInfo.supportsInstancing};

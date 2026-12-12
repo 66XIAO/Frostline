@@ -254,7 +254,7 @@ public sealed partial class DownhillRun
                 sound.SetVolumes(music,effects);
                 if(Button(new Rect(a+176,top+182,220,42),sound.OriginalOnly?L("Score · Original","配乐 · 初代原曲"):L("Score · Ensemble","配乐 · 合奏曲单")))sound.ToggleScore();
             }else{
-                Text(new Rect(a,top+60,408,27),L("Left stick: steer or pull down to brake","左摇杆转向，向下拉动可刹车"),17,Slate);
+                Text(new Rect(a,top+60,408,27),L("Left stick · steer, up to tuck, down to brake","左摇杆左右转向，上推收身加速，下拉刹车"),17,Slate);
                 Text(new Rect(a,top+91,408,27),L("Right stick: drag farther for a higher jump","右摇杆拖得越远，松手后跳得越高"),17,Slate);
                 Text(new Rect(a,top+122,408,27),L("In the air: flick vertically to flip, sideways to spin","空中上下拨杆空翻，左右拨杆转体"),16,Slate);
                 Text(new Rect(a,top+151,422,25),L("Diagonal up: cork / diagonal down: barrel roll","空中斜上拨：斜轴转体；斜下拨：侧滚翻"),16,Slate);

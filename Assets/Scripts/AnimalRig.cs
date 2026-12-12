@@ -4,6 +4,13 @@ using UnityEngine;
 
 public sealed class AnimalRig
 {
+    // The public build always uses the rebuilt companions, even if private packs
+    // happen to be present in a developer checkout.
+#if FROSTLINE_LEGACY_PACKS
+    public static bool LegacyPacks=>true;
+#else
+    public static bool LegacyPacks=>false;
+#endif
     public readonly Transform Root;
     readonly GameObject model;
     public readonly RiderSole Sole;
@@ -37,7 +44,7 @@ public sealed class AnimalRig
         string path=yeti?"Riders/yeti":"Riders/slate-orange";
         facing=new GameObject("Downhill alignment").transform;
         facing.SetParent(Root,false);
-        var source=Resources.Load<GameObject>(path);
+        var source=LegacyPacks?Resources.Load<GameObject>(path):null;
         if(!source) {
             trail=new TrailCompanion(yeti,facing,material);
             paws=trail.Limbs;

@@ -67,14 +67,12 @@ public sealed class RacerPose
         seated=AlpineModels.Place("RaceSeatedLegs",mat,Root,Vector3.zero);
         torso=Joint("Hips",Root,HipCentre);
         AlpineModels.Place("RaceTorso",mat,torso,-HipCentre);
-        if(!AlpineModels.OriginalOutfit) {
-            var neck=new Vector3(0,1.446f,.137f);
-            head=Joint("Gaze",torso,neck-HipCentre);
-            AlpineModels.Place("RaceHelmet",mat,head,-neck);
-            var knot=new Vector3(-.158f,1.393f,-.046f);
-            scarf=Joint("Scarf knot",torso,knot-HipCentre);
-            AlpineModels.Place("RaceScarf",mat,scarf,-knot);
-        }
+        var neck=new Vector3(0,1.446f,.137f);
+        head=Joint("Gaze",torso,neck-HipCentre);
+        AlpineModels.Place("RaceHelmet",mat,head,-neck);
+        var knot=new Vector3(-.158f,1.393f,-.046f);
+        scarf=Joint("Scarf knot",torso,knot-HipCentre);
+        AlpineModels.Place("RaceScarf",mat,scarf,-knot);
         sides[0]=new Side(-1,Root,mat);sides[1]=new Side(1,Root,mat);
     }
 

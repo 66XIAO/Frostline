@@ -7,6 +7,8 @@ public sealed class AlpineFbxImport : AssetPostprocessor
 {
     const string Source = "Assets/Resources/AlpineCollection.fbx";
 
+    public override uint GetVersion() => 2;
+
     void OnPreprocessModel()
     {
         if (assetPath != Source && assetPath != "Assets/Resources/ResortScenery.fbx" && assetPath != "Assets/Resources/RidingKit.fbx") return;
@@ -56,7 +58,9 @@ public sealed class AlpineFbxImport : AssetPostprocessor
                 }
                 mesh.triangles = triangles;
             }
-            mesh.RecalculateBounds();
+            if(assetPath==Source || assetPath=="Assets/Resources/RidingKit.fbx")
+                CatalogueRefiner.Refine(mesh,filter.name);
+            else mesh.RecalculateBounds();
         }
     }
 }

@@ -24,7 +24,16 @@ public static class LocalFeedbackCheck {
             camera.Render();
             RenderTexture.active=target;photo.ReadPixels(new Rect(0,0,width,height),0,0);
             if(file==null)return photo.GetPixels32();
-            photo.Apply();File.WriteAllBytes(file,photo.EncodeToPNG());return null;
+            photo.Apply();
+            File.WriteAllBytes(file,photo.EncodeToPNG());
+            int min=765,max=0,magenta=0;
+            foreach(var pixel in photo.GetPixels32()){
+                int light=pixel.r+pixel.g+pixel.b;
+                min=Math.Min(min,light);max=Math.Max(max,light);
+                if(pixel.r>220 && pixel.g<30 && pixel.b>220)magenta++;
+            }
+            Check(max-min>45 && magenta<16,$"{file} contrast {max-min}, possible shader-error pixels {magenta}");
+            return null;
         }finally{
             camera.targetTexture=previous;RenderTexture.active=active;
             UnityEngine.Object.DestroyImmediate(photo);RenderTexture.ReleaseTemporary(target);

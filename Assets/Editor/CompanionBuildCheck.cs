@@ -75,7 +75,7 @@ public static class CompanionBuildCheck
     }
     internal static void CheckAppearance(Transform animal,bool yeti)
     {
-        if(!Resources.Load<GameObject>(yeti?"Riders/yeti":"Riders/slate-orange")){
+        if(!AnimalRig.LegacyPacks || !Resources.Load<GameObject>(yeti?"Riders/yeti":"Riders/slate-orange")){
             var parts=animal.GetComponentsInChildren<MeshFilter>(true);
             Expect(parts.Length==(yeti?5:3),animal.name+" articulated parts");
             foreach(var part in parts) {
@@ -112,7 +112,7 @@ public static class CompanionBuildCheck
 
     static void CheckLocomotion(Transform root,string modelName,string action)
     {
-        if(!Resources.Load<GameObject>("Riders/"+modelName)){
+        if(!AnimalRig.LegacyPacks || !Resources.Load<GameObject>("Riders/"+modelName)){
             var rig=new AnimalRig(modelName=="yeti",root,root.GetComponentInChildren<MeshRenderer>().sharedMaterial);
             try {
                 var limb=rig.PawPosition(0);
@@ -216,7 +216,7 @@ public static class CompanionBuildCheck
         Expect(skier.max.y>1.6f && skier.max.y<1.85f && skier.size.z>2,"Racer metres and axes");
         Expect(Mathf.Abs(pole.max.y-2.5f)<.02f && pole.max.x>.8f && pole.min.x>-.12f,"Outward pennant");
         foreach(var pair in new[]{("slate-orange","SteerLeft"),("yeti","Jump")}){
-            if(!Resources.Load<GameObject>("Riders/"+pair.Item1))continue;
+            if(!AnimalRig.LegacyPacks || !Resources.Load<GameObject>("Riders/"+pair.Item1))continue;
             var clips=Resources.LoadAll<AnimationClip>("Riders/"+pair.Item1);
             Expect(Array.Exists(clips,c=>c.name==pair.Item2 && c.length>.1f),"Author animation "+pair.Item1);
         }

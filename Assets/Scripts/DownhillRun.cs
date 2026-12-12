@@ -39,7 +39,7 @@ public sealed partial class DownhillRun : MonoBehaviour
     float heading, takeoffPitch, impactCompression, recovery, simulationTime;
     Vector2 velocity;
     bool onIce, charging, audioSettings;
-    float queuedJump, jumpStroke;
+    float queuedJump, jumpStroke, streamline;
     Vector2 jumpOrigin;
     int score,gates,combo,checkpointGates,checkpointScore;
     const int StrugglesToStand=3;
@@ -145,7 +145,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         wake.Reset();ReleaseSticks();stage=Stage.Skiing;feedbackTime=0;Pose(1,true);
         gateContact.Reset();weather.Update(Distance,chase,0,true,time);
     }
-    void ReleaseSticks(){EndOrbit();leftId=rightId=-1;leftStick=rightStick=Vector2.zero;charging=false;jumpStroke=queuedJump=0;}
+    void ReleaseSticks(){EndOrbit();leftId=rightId=-1;leftStick=rightStick=Vector2.zero;charging=false;jumpStroke=queuedJump=streamline=0;}
     void ClearTrick(){trickRotation=Quaternion.identity;stunt=grab=didGrab=committed=false;finishedTurns=trickPoints=0;turnTime=airTime=landingPoseTime=0;}
     void Say(string words){feedback=words;feedbackTime=1.5f;}
     void Jump(float power)
@@ -311,10 +311,11 @@ public sealed partial class DownhillRun : MonoBehaviour
             float courseHeading = Mathf.Atan2(course.Center(z + 2f) - course.Center(z - 2f), 4f) * Mathf.Rad2Deg;
             heading = SkiPhysics.BoardHeading(feel,heading,courseHeading,steer,speed,turnStep,yeti);
             float grade = -SurfaceRise(x, z, velocity.normalized);
-            // The base ski simulation keeps its original drag and speed limits.
+            // A tucked skier trades steering grip for lower aerodynamic drag.
             // Restore the current mount contribution only after integrating that base.
             Vector2 baseVelocity=velocity.normalized*Mathf.Max(5,velocity.magnitude-rideBoost);
-            velocity=SkiPhysics.Slide(baseVelocity,heading,steer,grade,brake,onIce,dt,weather.Whiteout,feel,yeti,turnScale);
+            velocity=SkiPhysics.Slide(baseVelocity,heading,steer,grade,brake,onIce,dt,weather.Whiteout,feel,yeti,turnScale,
+                encounters.Companion==MountainEncounters.Ride.None?streamline:0);
             if(encounters.Companion==MountainEncounters.Ride.None)PushPoles(dt,grade,brake);
             float bonus=brake?0:encounters.SpeedBonus;
             rideBoost=Mathf.MoveTowards(rideBoost,bonus,(bonus>rideBoost?15:11)*dt);
@@ -415,7 +416,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         if(grab)didGrab=true;
     }
     void PushPoles(float dt,float grade,bool brake){
-        float effort=(1-Mathf.InverseLerp(15,23,speed))*(1-Mathf.InverseLerp(.24f,.49f,grade));
+        float effort=(1-streamline)*(1-Mathf.InverseLerp(15,23,speed))*(1-Mathf.InverseLerp(.24f,.49f,grade));
         poleStrength=Mathf.MoveTowards(poleStrength,brake || charging?0:effort,dt*5);
         float previous=polePhase;
         polePhase=Mathf.Repeat(polePhase+dt*Mathf.Lerp(.80f,1.02f,poleStrength),1);
@@ -483,7 +484,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         // thigh radius above it while the skier's soles stay on the ski bindings.
         rider.localPosition=mounted?new Vector3(0,(solo?.14f:.105f)-.84f,.09f):Vector3.down*hipHeight;
         athlete.Sample(ride,steer,Mathf.Clamp01(speed/35),time,poseLean,poseMobility,tuck,twist,reach,
-            crouch,airborne,fallen,struggles,fallStyle,polePhase,poleStrength,dt,course,braking,charging?jumpStroke:0,grab);
+            crouch,airborne,fallen,struggles,fallStyle,polePhase,poleStrength,dt,course,braking,Mathf.Max(charging?jumpStroke:0,mounted?0:streamline),grab);
         encounters.MountPose(pivot,supportToPivot,seat);
         orbit.Frame(chase,course,p+Vector3.up*h,ride,seat.y,speed,dt,snap);
     }

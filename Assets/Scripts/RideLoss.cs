@@ -104,7 +104,7 @@ public sealed partial class DownhillRun
         readonly Transform root;
         readonly Material material;
         static readonly int FadeId=Shader.PropertyToID("_WreckVisibility");
-        readonly Piece[] pieces=new Piece[Names.Length];
+        readonly Piece[] pieces;
         public bool Active=>root.gameObject.activeSelf;
         public int Count=>pieces.Length;
         public Vector3 Position(int index)=>pieces[index].part.position;
@@ -134,7 +134,7 @@ public sealed partial class DownhillRun
             var rail=Paint(new Vector3(-.84f,.73f,-1.7f));
             var pad=Paint(new Vector3(-.495f,.52f,-1.875f));
             var trim=Paint(new Vector3(-.49f,.745f,-1.91f));
-            var groups=new List<int>[pieces.Length];
+            var groups=new List<int>[Names.Length];
             for(int i=0;i<groups.Length;i++)groups[i]=new List<int>();
             var indices=model.triangles;
             for(int i=0;i<indices.Length;i+=3){
@@ -148,8 +148,10 @@ public sealed partial class DownhillRun
             }
             material=new Material(sled.GetComponent<MeshRenderer>().sharedMaterial){name="Rescue sled fragments"};
             material.EnableKeyword("FROSTLINE_WRECK");
-            for(int i=0;i<pieces.Length;i++){
+            var fragments=new List<Piece>();
+            for(int i=0;i<groups.Length;i++){
                 var group=groups[i];
+                if(group.Count==0)continue;
                 var points=new Vector3[group.Count];var shading=new Vector3[group.Count];
                 var paint=new Color32[group.Count];var triangles=new int[group.Count];
                 var bounds=new Bounds(vertices[group[0]],Vector3.zero);
@@ -158,13 +160,16 @@ public sealed partial class DownhillRun
                     int k=group[j];points[j]=vertices[k]-bounds.center;shading[j]=normals[k];
                     paint[j]=colors[k];triangles[j]=j;
                 }
-                var mesh=new Mesh{name=Names[i],vertices=points,normals=shading,colors32=paint,triangles=triangles};
+                var mesh=new Mesh{name=Names[i],indexFormat=group.Count>65535?
+                    UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16,
+                    vertices=points,normals=shading,colors32=paint,triangles=triangles};
                 mesh.RecalculateBounds();mesh.UploadMeshData(true);
                 var obj=new GameObject(Names[i]);obj.transform.SetParent(root,false);
                 obj.AddComponent<MeshFilter>().sharedMesh=mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=material;
-                pieces[i]=new Piece{part=obj.transform,mesh=mesh,centre=bounds.center,thickness=bounds.extents.y};
+                fragments.Add(new Piece{part=obj.transform,mesh=mesh,centre=bounds.center,thickness=bounds.extents.y});
             }
+            pieces=fragments.ToArray();
             Stop();
         }
 

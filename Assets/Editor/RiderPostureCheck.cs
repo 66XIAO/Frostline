@@ -26,7 +26,7 @@ static class RiderPostureCheck
             Intersect(skin.transform,baked);
         }
         foreach(var part in animal.GetComponentsInChildren<MeshFilter>())
-            if(part.name=="BearBody" || part.name=="BirdBody")Intersect(part.transform,part.sharedMesh);
+            if(part.name=="BearBody" || part.name=="TrailBirdBody")Intersect(part.transform,part.sharedMesh);
         return highest;
     }
 
@@ -60,6 +60,36 @@ static class RiderPostureCheck
             }
         }finally{UnityEngine.Object.DestroyImmediate(baked);}
         Trial(MountainEncounters.Ride.None);
+        Vector2 Glide(float tuck,bool brake=false) => SkiPhysics.Slide(Vector2.up*21,30,.7f,.24f,brake,false,
+            SkiPhysics.Step,streamline:tuck);
+        check(Glide(1).magnitude>Glide(0).magnitude && Glide(1).x<Glide(0).x &&
+            (Glide(1,true)-Glide(0,true)).sqrMagnitude<1e-9f,"Tuck trades grip for speed and brake cancels it");
+        var gaze=pelvis.Find("Gaze");
+        var left=skier.Find("Ankle L");var right=skier.Find("Ankle R");
+        var oldMobility=(float)Get("poseMobility");
+        try {
+            Set("poseMobility",1f);Set("steer",-1f);Pose(1f);
+            var look=gaze.localRotation;
+            var start=pelvis.localPosition;
+            float drift=0;
+            Set("steer",1f);
+            for(int i=0;i<60;i++){
+                Pose(1f/120);
+                drift=Mathf.Max(drift,Vector3.Distance(left.localPosition,new Vector3(-.22f,.27f,0)));
+                drift=Mathf.Max(drift,Vector3.Distance(right.localPosition,new Vector3(.22f,.27f,0)));
+            }
+            float yaw=Quaternion.Angle(look,gaze.localRotation);
+            float shift=pelvis.localPosition.x-start.x;
+            check(yaw>40 && shift>.24f && drift<.002f,
+                $"Edge reversal: gaze {yaw:F1}°, pelvis {shift:F3} m, boot drift {drift:F4} m");
+            Set("steer",0f);Pose(1f);
+            float height=pelvis.localPosition.y;
+            Set("streamline",1f);Pose(1f);
+            check(height-pelvis.localPosition.y>.12f,"Tuck compresses legs without moving bindings");
+        } finally {
+            Set("poseMobility",oldMobility);Set("streamline",0f);
+            Trial(MountainEncounters.Ride.None);
+        }
         Set("poleStrength",1f);Set("polePhase",.18f);Pose(.02f);
         var shaft=skier.Find("RacePoleL joint");var tip=shaft.Find("Pole tip L");
         Set("polePhase",.23f);Pose(.02f);

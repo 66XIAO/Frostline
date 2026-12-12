@@ -33,11 +33,12 @@ public static class SkiPhysics
 
     // Heading follows the board. Momentum approaches it at a rate limited by grip.
     public static Vector2 Slide(Vector2 velocity, float heading, float edge, float downhillGrade,
-        bool braking, bool onIce, float dt, float whiteout=0,Handling mode=Handling.Classic,bool yeti=false,float turnScale=1f)
+        bool braking, bool onIce, float dt, float whiteout=0,Handling mode=Handling.Classic,bool yeti=false,float turnScale=1f,float streamline=0)
     {
         float speed = velocity.magnitude;
         float direction = Mathf.Atan2(velocity.x, velocity.y) * Mathf.Rad2Deg;
-        float grip = onIce ? 3.0f : 12f;
+        float tuck = braking ? 0 : Mathf.Clamp01(streamline);
+        float grip = (onIce ? 3.0f : 12f)*(1-.15f*tuck);
         if(mode!=Handling.Classic){
             float traction=yeti?1.85f:3.2f;
             if(mode==Handling.Drift)traction*=.96f;
@@ -50,7 +51,7 @@ public static class SkiPhysics
         float grade = Mathf.Clamp(downhillGrade, -.34f, .58f);
         float gravityAlongSlope = Gravity * grade / Mathf.Sqrt(1f + grade * grade);
         float airSpeed = speed + 8f * whiteout;
-        float drag = .012f * airSpeed * airSpeed + .65f * whiteout;
+        float drag = .012f * airSpeed * airSpeed * (1-.22f*tuck) + .65f * whiteout;
         float edgeDrag = Mathf.Abs(edge) * (onIce ? .3f : .85f);
         if(mode==Handling.Drift)edgeDrag+=2.0f*Mathf.Abs(Mathf.Sin((heading-direction)*Mathf.Deg2Rad));
         float brakeDrag = braking ? (onIce ? 2.6f : 6.8f) : 0f;
