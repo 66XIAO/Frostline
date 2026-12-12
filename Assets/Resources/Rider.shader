@@ -1,29 +1,28 @@
 Shader "Frostline/Rider" {
-    Properties {
-        _MainTex ("Albedo", 2D) = "white" {}
-        _Color ("Tint", Color) = (1,1,1,1)
-    }
-    SubShader {
-        Pass {
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #include "UnityCG.cginc"
-            sampler2D _MainTex;
-            float4 _MainTex_ST, _Color;
-            float3 _AlpineTint, _AlpineKey;
-            struct Out { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; half4 lighting:COLOR; };
-            Out vert(appdata_base v) {
-                Out o; o.pos=UnityObjectToClipPos(v.vertex);
-                o.uv=TRANSFORM_TEX(v.texcoord,_MainTex);
-                o.lighting.rgb=_AlpineTint*(.71+.31*dot(UnityObjectToWorldNormal(v.normal),_AlpineKey));
-                o.lighting.a=saturate(length(WorldSpaceViewDir(v.vertex))*unity_FogParams.z+unity_FogParams.w);
-                return o;
-            }
-            fixed4 frag(Out i):SV_Target {
-                return fixed4(lerp(unity_FogColor.rgb,tex2D(_MainTex,i.uv).rgb*_Color.rgb*i.lighting.rgb,i.lighting.a),1);
-            }
-            ENDCG
-        }
-    }
+ Properties { _Color ("Fabric tint",Color)=(1,1,1,1) _MainTex ("Base colour",2D)="white"{} }
+ SubShader {
+  Tags {"RenderType"="Opaque"}
+  Pass {
+   CGPROGRAM
+   #pragma vertex vert
+   #pragma fragment frag
+   #pragma multi_compile_fog
+   #include "UnityCG.cginc"
+            half4 _AlpineTint;half3 _AlpineKey;
+   sampler2D _MainTex;
+   fixed4 _Color;
+   struct V { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; half3 light:TEXCOORD1; UNITY_FOG_COORDS(2) };
+   V vert(appdata_base v) {
+    V o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.texcoord.xy;
+    half sun=saturate(dot(UnityObjectToWorldNormal(v.normal),_AlpineKey));
+    o.light=_AlpineTint.rgb*lerp(half3(.63,.75,.87),half3(1.02,1,.95),sun);
+    UNITY_TRANSFER_FOG(o,o.pos); return o;
+   }
+   fixed4 frag(V i):SV_Target {
+    fixed4 c=fixed4(tex2D(_MainTex,i.uv).rgb*_Color.rgb*i.light,1);
+    UNITY_APPLY_FOG(i.fogCoord,c); return c;
+   }
+   ENDCG
+  }
+ }
 }

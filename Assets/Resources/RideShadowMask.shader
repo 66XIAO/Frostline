@@ -1,19 +1,31 @@
-Shader "Frostline/RideShadowMask" {
+Shader "Frostline/Ride silhouette mask"
+{
     SubShader {
         Pass {
             Cull Off ZWrite Off ZTest Always
+            Blend One One
+            BlendOp Max
             CGPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            float3 _RideShadowU, _RideShadowV;
+            float3 _RideShadowU, _RideShadowV, _RideShadowL;
             float4 _RideCasterBox;
-            float4 vert(float4 vertex:POSITION):SV_POSITION {
-                float3 p=mul(unity_ObjectToWorld,vertex).xyz;
-                float2 uv=float2(dot(p,_RideShadowU),dot(p,_RideShadowV));
-                return float4((uv-_RideCasterBox.xy)*(2*_RideCasterBox.w),.5,1);
+            struct Output { float4 position : SV_POSITION; float depth : TEXCOORD0; };
+            Output vert(float4 vertex : POSITION)
+            {
+                float3 world = mul(unity_ObjectToWorld, vertex).xyz;
+                float3 projected = float3(dot(world,_RideShadowU),dot(world,_RideShadowV),dot(world,_RideShadowL));
+                float3 relative = (projected - _RideCasterBox.xyz) * _RideCasterBox.w;
+                Output o;
+                o.position = float4(relative.xy * 2, .5, 1);
+                #if UNITY_UV_STARTS_AT_TOP
+                    o.position.y *= -1;
+                #endif
+                o.depth = relative.z + .5;
+                return o;
             }
-            fixed4 frag():SV_Target { return 1; }
+            fixed4 frag(Output i) : SV_Target { return fixed4(1, saturate(i.depth), 0, 1); }
             ENDCG
         }
     }
