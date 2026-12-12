@@ -29,6 +29,7 @@ public sealed partial class DownhillRun
         if (new Rect(18,14,282,76).Contains(p) || new Rect(Width-254,14,237,56).Contains(p)
             || new Rect(Width-254,77,235,36).Contains(p)) return false;
         if (encounters.Companion != MountainEncounters.Ride.None && new Rect(Width-254,117,235,24).Contains(p)) return false;
+        if (!practice && AuroraRect.Contains(p))return false;
         if (practice && (new Rect(Width/2-85,12,170,28).Contains(p) || new Rect(Width/2-137,45,131,35).Contains(p)
             || ((!airborne || fallen || encounters.YetiProne) && new Rect(Width/2+4,45,141,35).Contains(p)))) return false;
         return feedbackTime <= 0 || !feedbackHitRect.Contains(p);
@@ -199,6 +200,23 @@ public sealed partial class DownhillRun
             default:return L("ON SKIS","雪板滑行");
         }
     }
+    Rect AuroraRect=>new Rect(Width*.5f-99,14,198,48);
+    void DrawAurora() {
+        var box=AuroraRect;
+        float left=box.x+12;
+        bool live=aurora.Active;
+        var mint=new Color(.36f,.95f,.86f);
+        Round(box,live?Pine:Navy,10);
+        string title=live?L($"AURORA   ×2    {aurora.Remaining:0.0}s",$"极光   ×2    {aurora.Remaining:0.0} 秒"):
+            L($"AURORA    {aurora.Charge} / 3",$"极光充能    {aurora.Charge} / 3");
+        Text(new Rect(left,17,174,24),title,14,live?Gold:White,true,TextAnchor.MiddleCenter);
+        if(live) {
+            Round(new Rect(left,45,174,6),Slate,3);
+            Round(new Rect(left,45,174*aurora.Remaining/AuroraLine.Duration,6),Gold,3);
+        }else for(int i=0;i<3;i++)
+            Round(new Rect(left+i*60,45,54,6),i<aurora.Charge?mint:Slate,3);
+    }
+
     void OnGUI()
     {
         InitUI();Matrix4x4 original=GUI.matrix;
@@ -216,6 +234,7 @@ public sealed partial class DownhillRun
                     if(Button(new Rect(w/2+4,45,141,35),L("Pose","姿态")+" "+(fallStyle+1)+" / 3"))NextFallStyle();
                 }else if(!airborne && Button(new Rect(w/2+4,45,141,35),L("Test jump","试跳")))queuedJump=SkiPhysics.JumpSpeed(1);
             }
+            if(!practice)DrawAurora();
             Round(new Rect(18,14,282,76),Navy,10);
             string route=course.ResortActive?L($"CHAIRLIFT  /  LAP {Distance/ChairliftMountain.RunLength+1}",$"索道雪山  /  第 {Distance/ChairliftMountain.RunLength+1} 圈"):
                 (Distance/400)%3==0?L("PINE VILLAGE","松林雪村"):(Distance/400)%3==1?L("GONDOLA PASS","缆车山口"):L("SUMMIT PARK","山顶公园");
@@ -245,7 +264,7 @@ public sealed partial class DownhillRun
                 words.fontStyle=FontStyle.Bold;
                 string caption=FeedbackText(feedback);
                 var content=new GUIContent(caption);
-                float messageWidth=Mathf.Min(w-36,words.CalcSize(content).x+38);
+                float messageWidth=Mathf.Min(w-520,words.CalcSize(content).x+38);
                 var messageRect=new Rect((w-messageWidth)/2,100,messageWidth,32);
                 feedbackHitRect=messageRect;
                 Fill(messageRect,Navy);

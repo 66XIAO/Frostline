@@ -21,6 +21,13 @@ public sealed class SnowWake
     readonly AlpineCourse course;
     int flake,activePowder;
     float seconds,tracksExpire;
+    static readonly int AuroraId=Shader.PropertyToID("_Aurora");
+    bool glowing;
+    public void SetAurora(bool active){
+        if(glowing==active)return;
+        glowing=active;
+        ink.SetFloat(AuroraId,active?1:0);
+    }
     static readonly int TrackSeconds=Shader.PropertyToID("_TrackSeconds");
 
     sealed class Stroke {
@@ -65,6 +72,7 @@ public sealed class SnowWake
 
     public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
     public void Reset(){
+        SetAurora(false);
         foreach(var s in strokes){s.touching=false;s.next=0;}
         System.Array.Clear(vertices,0,vertices.Length);
         System.Array.Clear(life,0,life.Length);

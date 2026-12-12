@@ -29,7 +29,7 @@ public sealed partial class DownhillRun
     static int ReadStyle(string key)=>Mathf.Clamp(PlayerPrefs.GetInt(key,0),0,2);
     static long GetMapRecord(bool resort){
         long.TryParse(PlayerPrefs.GetString(resort?"bestResortDistance":"bestDistance","0"),out long record);
-        return record;
+        return System.Math.Max(0,record);
     }
 
     void LoadTurnRadii(){
@@ -82,7 +82,7 @@ public sealed partial class DownhillRun
             case "PENGUIN  /  SPEED BOOST": return "骑上企鹅 · 加速";
             case "YETI  /  BOOST + SHIELD": return "骑上雪怪 · 加速与护盾";
             case "FLAG BRUSH": return "擦过旗杆";
-            case "GATE  +100": return "穿过旗门  +100";
+            case "AURORA  x2  /  7s": return "极光时刻 · 7 秒双倍得分";
             case "ICE  /  WIDE TURNS": return "冰面 · 转弯半径增大";
             case "UNEVEN LANDING": return "落地不稳";
             case "Caught by avalanche": return "被雪崩追上";
@@ -90,7 +90,13 @@ public sealed partial class DownhillRun
         int split=id.IndexOf("   +",System.StringComparison.Ordinal);
         if(split<0)return id;
         string trick=id.Substring(0,split);
-        return (trick=="CORK 360"?"斜轴转体":trick=="BARREL ROLL"?"侧滚翻":trick=="FLIP"?"空翻":trick=="SPIN 360"?"转体 360":"收身抓板")+id.Substring(split);
+        string label=trick switch {
+            "CORK 360"=>"斜轴转体", "BARREL ROLL"=>"侧滚翻", "FLIP"=>"空翻",
+            "SPIN 360"=>"转体 360", "TUCK GRAB"=>"收身抓板", "GATE"=>"穿过旗门",
+            "BULLSEYE"=>"正中穿旗", "CRYSTAL"=>"极光水晶", "SKY CRYSTAL"=>"高空水晶",
+            _=>trick
+        };
+        return label+id.Substring(split);
     }
 
     string GripName()=>handling==SkiPhysics.Handling.QuickClassic?L("D  Quick original","D  原版快转"):handling==SkiPhysics.Handling.Classic?L("A  Original","A  原版"):handling==SkiPhysics.Handling.Carve?L("B  Carve","B  刻滑"):L("C  Drift","C  侧滑");
@@ -235,9 +241,9 @@ public sealed partial class DownhillRun
         if(!help && !audioSettings && Button(new Rect(w-380,16,144,42),L("Debug trials","雪道调试")))tuningPanel=true;
 
         if(help || audioSettings){
-            float sheetHeight=help?306:270;
+            float sheetHeight=help?365:270;
             float top=(h-sheetHeight)*.5f;
-            Round(new Rect(left,top,466,sheetHeight),Frost,22);
+            Round(new Rect(left,top,help?518:466,sheetHeight),Frost,22);
             float a=left+22;
             Text(new Rect(a,top+12,400,42),audioSettings?L("Sound","声音设置"):L("Controls","操作指南"),29,Pine,true);
             if(audioSettings){
@@ -253,7 +259,9 @@ public sealed partial class DownhillRun
                 Text(new Rect(a,top+122,408,27),L("In the air: flick vertically to flip, sideways to spin","空中上下拨杆空翻，左右拨杆转体"),16,Slate);
                 Text(new Rect(a,top+151,422,25),L("Diagonal up: cork / diagonal down: barrel roll","空中斜上拨：斜轴转体；斜下拨：侧滚翻"),16,Slate);
                 Text(new Rect(a,top+180,422,25),L("After a fall: tap Struggle or press Space "+StrugglesToStand+" times","倒地后点按「挣扎」或空格 "+StrugglesToStand+" 次起身"),16,Slate);
-                Text(new Rect(a,top+210,425,25),L("Drag outside the sticks to look. Release to keep the view.","在摇杆外滑动环视，松手保留当前视角。"),16,Slate);
+                Text(new Rect(a,top+210,473,25),L("Drag outside the sticks to look. Release to keep the view.","在摇杆外滑动环视，松手保留当前视角。"),16,Slate);
+                Text(new Rect(a,top+240,473,25),L("Gems, clean spins and centre passes charge your meter.","捡水晶、正中穿旗或完成翻转可充能，金色水晶算两格。"),15,Pine,true);
+                Text(new Rect(a,top+267,473,25),L("Gold gives 2. Fill 3 for 7s at ×2 and 12 m of safety.","集满三格，得分翻倍 7 秒，雪崩后退 12 米。"),15,Pine,true);
             }
             if(Button(new Rect(a,top+sheetHeight-56,138,42),L("Back","返回"),true)){audioSettings=help=false;PlayerPrefs.Save();}
             return;

@@ -94,6 +94,7 @@ public sealed partial class DownhillRun
     }
 
     void OnDestroy(){
+        aurora?.Dispose();
         sound?.Dispose();
         weather?.Dispose();
         wake?.Dispose();

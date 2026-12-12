@@ -77,6 +77,7 @@ public sealed class MountainEncounters
             clouds[layer]=m.Bake("Avalanche billows "+layer,mat,root).transform;
         }
     }
+    public void OpenGap(float metres)=>Gap=Mathf.Clamp(Gap+metres,0,110);
     public void PinTrialGap() => Gap = 110f;
     public void Reset(long distance=0,float seconds=0,bool practice=false){
         Companion=Ride.None;YetiProne=false;runSpeed=0;remaining[0]=remaining[1]=0;Gap=72;if(practice)PinTrialGap();clock=seconds;

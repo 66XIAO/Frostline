@@ -62,14 +62,14 @@ public sealed class AlpineCourse
         }
     }
     public sealed class Marker {
-        public bool used, crossed;
+        public bool used, crossed,centered;
         public Feature kind;
         public float x,z,width,depth,height;
         public Renderer leftPole,rightPole;
         public string gateModel;
 
         public void RestoreGate(){
-            crossed=false;
+            crossed=centered=false;
             if(leftPole!=null){leftPole.enabled=true;rightPole.enabled=true;}
         }
     }

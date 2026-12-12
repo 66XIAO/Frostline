@@ -15,6 +15,7 @@ public sealed class GateContact
     }
     readonly List<Part> parts=new List<Part>();
     bool sampled;
+    public bool Centered {get;private set;}
     public bool HitShaft {get;private set;}
     public GateContact(Transform skier,MountainEncounters animals){
         // The tapered nose and rails can cross the pole diagonally. Keep their intervals
@@ -117,15 +118,16 @@ public sealed class GateContact
         for(int i=first;i<markers.Count;i++){
             var gate=markers[i];
             if(!WithinSweep(gate,oldZ,z))continue;
-            HitShaft=false;
+            HitShaft=Centered=false;
             bool hitLeft=ReleaseIfHit(gate.leftPole),hitRight=ReleaseIfHit(gate.rightPole);
             if(gate.used)continue;
             if(hitLeft || hitRight){gate.used=true;notify(true);continue;}
             if(oldZ<gate.z && z>=gate.z){
                 float crossX=Mathf.Lerp(oldX,x,Mathf.InverseLerp(oldZ,z,gate.z));
                 gate.crossed=Mathf.Abs(crossX-gate.x)<gate.width;
+                gate.centered=Mathf.Abs(crossX-gate.x)<=.65f;
             }
-            if(back>gate.z+.12f){gate.used=true;if(gate.crossed)notify(false);}
+            if(back>gate.z+.12f){gate.used=true;if(gate.crossed){Centered=gate.centered;notify(false);}}
         }
     }
 

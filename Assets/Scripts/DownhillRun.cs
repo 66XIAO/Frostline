@@ -13,6 +13,7 @@ public sealed partial class DownhillRun : MonoBehaviour
     AlpineCourse course;
     MountainWeather weather;
     GateContact gateContact;
+    AuroraLine aurora;
     System.Action<bool> gateFeedback;
     float rideBoost;
     MountainEncounters encounters;
@@ -75,6 +76,7 @@ public sealed partial class DownhillRun : MonoBehaviour
 
         var mat=courseMaterial=new Material(Resources.Load<Shader>("SnowColor")){enableInstancing=SystemInfo.supportsInstancing};
         course=new AlpineCourse(mat,transform);encounters=new MountainEncounters(mat,transform,course);
+        aurora=new AuroraLine(transform,mat,course);
         wake=new SnowWake(transform,course);
         pivot=new GameObject("Centre of mass").transform;pivot.SetParent(transform,false);
         athlete=new RacerPose(mat,pivot);rider=athlete.Root;
@@ -139,6 +141,7 @@ public sealed partial class DownhillRun : MonoBehaviour
             if(marker.kind==Feature.Gate)marker.RestoreGate();
         }
         rideBoost=0;encounters.Reset(checkpoint,time,practice);encounters.Present(origin,z,x,0,0,false);
+        aurora.Reset(checkpoint);aurora.Show(origin,time,!practice);
         wake.Reset();ReleaseSticks();stage=Stage.Skiing;feedbackTime=0;Pose(1,true);
         gateContact.Reset();weather.Update(Distance,chase,0,true,time);
     }
@@ -179,7 +182,7 @@ public sealed partial class DownhillRun : MonoBehaviour
             Say(ride==MountainEncounters.Ride.Both?"SLED BREAK / PENGUIN AWAY":
                 penguin?"PENGUIN AWAY":ejectYeti?"YETI AWAY":"YETI / BELLY SLIDE");
         }
-        ClearTrick();combo=0;grace=1.45f;
+        ClearTrick();aurora.Break();combo=0;grace=1.45f;
         velocity=velocity.normalized*Mathf.Max(3f,speed*(fallen?.48f:.78f));
         speed=velocity.magnitude;
         RecoverFromImpact(.22f);wake.Spray(course.At(x,z),26,steer);sound.Collision();
@@ -241,10 +244,12 @@ public sealed partial class DownhillRun : MonoBehaviour
         var previousRide=encounters.Companion;
         var friend=encounters.Present(origin,z,x,h,heading,stage==Stage.Skiing && !practice && !fallen);
         if(friend!=MountainEncounters.Ride.None){
-            EmitMountChange(previousRide,encounters.Companion);score+=150;Say(encounters.Companion==MountainEncounters.Ride.Both?"DUO  /  BOOST + SHIELD":friend==MountainEncounters.Ride.Penguin?"PENGUIN  /  SPEED BOOST":"YETI  /  BOOST + SHIELD");
+            EmitMountChange(previousRide,encounters.Companion);score+=150*aurora.Multiplier;Say(encounters.Companion==MountainEncounters.Ride.Both?"DUO  /  BOOST + SHIELD":friend==MountainEncounters.Ride.Penguin?"PENGUIN  /  SPEED BOOST":"YETI  /  BOOST + SHIELD");
         }
+        aurora.Show(origin,time,!practice);
         Pose(dt, false);
         TickRideLoss(dt);
+        wake.SetAurora(aurora.Active);
         if(wake.Tick(course.At(x,z), !airborne && !fallen, steer, heading, dt, encounters) && !encounters.YetiProne)sound.Paw(speed);
         if(stage==Stage.Skiing){
             gateContact.Update(course.markers,encounters.Companion,startX,startZ+(startOrigin-origin),x,z,
@@ -256,7 +261,19 @@ public sealed partial class DownhillRun : MonoBehaviour
     void OnGateContact(bool hit)
     {
         if(hit){if(gateContact.HitShaft)Stumble("IMPACT  /  RECOVER");else if(!fallen)Say("FLAG BRUSH");return;}
-        gates++;score+=100;sound.Gate();Say("GATE  +100");
+        if(fallen)return;
+        gates++;sound.Gate();
+        Reward(100,gateContact.Centered?1:0,gateContact.Centered?"BULLSEYE":"GATE");
+    }
+
+    void Reward(int value,int charge,string label) {
+        int points=value*aurora.Multiplier;
+        score+=points;
+        if(!practice && aurora.Earn(charge)) {
+            encounters.OpenGap(12);
+            sound.TrickLanding(trickSoundStyle);
+            Say("AURORA  x2  /  7s");
+        } else Say(label+"   +"+points);
     }
 
     float SurfaceRise(float x, float z, Vector2 forward)
@@ -279,7 +296,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         // Compression peaks just after first contact, with a longer release.
         dip = impactCompression * Mathf.SmoothStep(0, 1, recovery / .065f)
             * (1f - Mathf.SmoothStep(0, 1, (recovery - .065f) / .30f));
-        feedbackTime-=dt;time+=dt;
+        feedbackTime-=dt;time+=dt;aurora.Tick(dt);
         var feel=CurrentHandling;
         float turnScale=100f/turnRadii[(int)encounters.Companion];
         float turnStep=dt*turnScale;
@@ -349,6 +366,13 @@ public sealed partial class DownhillRun : MonoBehaviour
             ob.used=true;
         }
         if(stage!=Stage.Skiing)return;
+        if(!practice) {
+            int energy=aurora.Cross(origin,new Vector3(oldX,oldH,oldZ),new Vector3(x,h,z),!fallen);
+            if(energy>0) {
+                sound.Gate();
+                Reward(energy*75,energy,energy==1?"CRYSTAL":"SKY CRYSTAL");
+            }
+        }
         if(encounters.Advance(dt,velocity.y,Distance,practice) && !practice){Rescue("Caught by avalanche");return;}
         if(Distance>=checkpoint+400){
             checkpoint+=400;checkpointGates=gates;checkpointScore=score;RecordDistance();
@@ -419,7 +443,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         else if(finishedTurns>0||didGrab){
             sound.TrickLanding(trickSoundStyle);
             combo=Mathf.Min(5,combo+1);int points=(trickPoints+(didGrab?80:0))*combo;
-            score+=points;Say((finishedTurns>0?lastTrick:"TUCK GRAB")+"   +"+points);
+            Reward(points,finishedTurns>0?1:0,finishedTurns>0?lastTrick:"TUCK GRAB");
         }
         ClearTrick();
         landingPoseTime=.24f;
