@@ -4,7 +4,7 @@ using UnityEngine;
 public sealed class TrailCompanion
 {
     readonly bool bear;
-    readonly Transform body;
+    readonly Transform body,head;
     readonly Transform[] limbs;
     float bank, proneWeight;
     public Vector3 Seat => body.localPosition + Vector3.up * (bear ? 1.206f : .67f);
@@ -13,6 +13,7 @@ public sealed class TrailCompanion
     public TrailCompanion(bool isBear, Transform root, Material material) {
         bear=isBear;
         body=AlpineModels.Place(bear?"BearBody":"TrailBirdBody",material,root,Vector3.zero);
+        head=AlpineModels.Place(bear?"BearHead":"TrailBirdHead",material,body,TrailCollection.Neck(bear));
         limbs=new Transform[bear?4:2];
         for(int i=0;i<limbs.Length;i++)
             limbs[i]=AlpineModels.Place(bear?"BearPaw":"BirdFin",material,root,Vector3.zero);
@@ -24,9 +25,12 @@ public sealed class TrailCompanion
         bank=Mathf.Lerp(bank,edge*(bear?6:11),response);
         proneWeight=Mathf.MoveTowards(proneWeight,prone?1:0,dt*5);
         float bounce=bear&&!seated&&!flight?.052f*(1-Mathf.Cos(4*Mathf.PI*phase)):0;
-        float offset=seated?(bear?.31f:.36f):bounce-(bear?.25f*proneWeight:0);
+        float offset=seated?(bear?.31f:.314f):bounce-(bear?.25f*proneWeight:0);
         body.localPosition=Vector3.up*offset;
-        body.localRotation=Quaternion.Euler(seated?(bear?-46:-28):0,twist*8,-bank);
+        float tilt=seated?(bear?-46:-28):0;
+        body.localRotation=Quaternion.Euler(tilt,twist*8,-bank);
+        head.localRotation=Quaternion.Euler(-tilt*.96f+(flight?-7:2*Mathf.Sin(clock*4)),
+            bank*1.36f,bank*.61f);
         for(int i=0;i<limbs.Length;i++){
             float s=(i&1)==0?-1:1;
             if(!bear) {

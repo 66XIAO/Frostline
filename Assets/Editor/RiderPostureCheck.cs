@@ -59,6 +59,15 @@ static class RiderPostureCheck
                 }
             }
         }finally{UnityEngine.Object.DestroyImmediate(baked);}
+        if(!AnimalRig.LegacyPacks){
+            Trial(MountainEncounters.Ride.Both);Pose(1f);
+            for(int i=0;i<2;i++) {
+                var rider=animals.AnimalRoot(i);
+                var head=rider.Find("Downhill alignment").Find(i==0?"TrailBirdBody":"BearBody")
+                    .Find(i==0?"TrailBirdHead":"BearHead");
+                check(Vector3.Dot(head.forward,rider.forward)>.95f,"Passenger faces downhill on the sled, "+rider.name);
+            }
+        }
         Trial(MountainEncounters.Ride.None);
         Vector2 Glide(float tuck,bool brake=false) => SkiPhysics.Slide(Vector2.up*21,30,.7f,.24f,brake,false,
             SkiPhysics.Step,streamline:tuck);

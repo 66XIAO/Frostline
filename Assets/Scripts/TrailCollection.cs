@@ -21,7 +21,7 @@ public static class TrailCollection
         "LiftCabin","Massif","FrozenFalls","IceArch"
     };
     public static readonly string[] Companions = {
-        "TrailBirdBody","BirdFin","BearBody","BearPaw","RescueSled"
+        "TrailBirdBody","TrailBirdHead","BirdFin","BearBody","BearHead","BearPaw","RescueSled"
     };
 
     static Vector3 V(float x,float y,float z) => new Vector3(x,y,z);
@@ -149,24 +149,46 @@ public static class TrailCollection
             m.Ellipsoid(V(.22f,0,0),V(.35f,.069f,.167f),Midnight);
             return;
         }
-        var face=bear?V(0,.83f,.8f):V(0,.45f,.75f);
+        if(name=="BearHead" || name=="TrailBirdHead"){
+            Face(m,name=="BearHead");
+            return;
+        }
         m.Ellipsoid(bear?V(0,.74f,-.08f):V(0,.338f,0),
             bear?V(.585f,.466f,.9f):V(.478f,.332f,.91f),bear?Snow:Midnight);
-        if(!bear) {
+        if(bear) {
+            // A short overlapping ruff leaves the rider's saddle clear.
+            for(int i=-2;i<=2;i++) {
+                float x=i*.191f;
+                m.Ellipsoid(V(x,.694f-.024f*Mathf.Abs(i),.649f-x*x),V(.183f,.24f,.18f),i%2==0?Snow:Frost);
+            }
+        } else {
             m.Ellipsoid(V(0,.235f,.062f),V(.45f,.226f,.86f),Snow);
             m.Rail(V(0,.407f,.493f),V(0,.43f,.595f),.343f,.324f,Coral,10);
+            m.Rail(V(0,.419f,.551f),V(0,.423f,.572f),.34f,.337f,Gold,10);
+            for(int i=-1;i<=1;i+=2)
+                m.Ellipsoid(V(.175f*i,.166f,-.811f),V(.11f,.054f,.20f),Gold,6,2);
         }
-        m.Ellipsoid(face,Vector3.one*(bear?.423f:.331f),bear?Frost:Midnight);
-        m.Ellipsoid(face+V(0,-.046f,bear?.3f:.196f),V(.31f,.231f,.174f),bear?Marine:Snow);
-        m.Ellipsoid(face+V(0,-.078f,bear?.478f:.376f),bear?V(.136f,.075f,.096f):V(.13f,.058f,.15f),bear?Midnight:Gold,6,2);
+    }
+
+    public static Vector3 Neck(bool bear) => bear?V(0,.83f,.8f):V(0,.45f,.75f);
+
+    // Local origin at the centre of the skull, shared with the moving neck joint.
+    static void Face(AlpineGeometry m,bool bear) {
+        m.Ellipsoid(Vector3.zero,Vector3.one*(bear?.423f:.331f),bear?Frost:Midnight);
+        m.Ellipsoid(V(0,-.046f,bear?.3f:.196f),V(.31f,.231f,.174f),bear?Marine:Snow);
+        m.Ellipsoid(V(0,-.078f,bear?.478f:.376f),bear?V(.136f,.075f,.096f):V(.13f,.058f,.15f),bear?Midnight:Gold,6,2);
         for(int i=-1;i<=1;i+=2) {
             if(bear) {
-                var middle=face+V(.441f*i,.256f,0);
-                m.Rail(face+V(.256f*i,.148f,0),middle,.123f,.098f,Gold);
+                var middle=V(.441f*i,.256f,0);
+                m.Rail(V(.256f*i,.148f,0),middle,.123f,.098f,Gold);
                 m.Rail(middle,middle+V(.086f*i,.228f,0),.099f,.013f,Amber);
-            } else m.Ellipsoid(V(.175f*i,.166f,-.811f),V(.11f,.054f,.20f),Gold,6,2);
-            m.Ellipsoid(face+V(.141f*i,.04f,bear?.442f:.324f),V(.047f,.060f,.04f),Midnight,6,2);
-            m.Ellipsoid(face+V(.141f*i,.065f,bear?.476f:.358f),Vector3.one*.014f,Snow,6,2);
+                m.Rail(V(.046f*i,.29f,.133f),V(.175f*i,.479f,.08f),.137f,.021f,Snow,6);
+                m.Ellipsoid(V(.178f*i,-.076f,.434f),V(.055f,.025f,.021f),Glass,6,2);
+            } else {
+                m.Ellipsoid(V(.172f*i,-.059f,.336f),V(.051f,.025f,.018f),new Color(1,.49f,.31f),6,2);
+            }
+            m.Ellipsoid(V(.136f*i,.046f,bear?.442f:.324f),V(.052f,.064f,.041f),Midnight,6,2);
+            m.Ellipsoid(V(.136f*i-.013f,.068f,bear?.479f:.361f),Vector3.one*.016f,Snow,6,2);
         }
     }
 

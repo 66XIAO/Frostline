@@ -77,7 +77,7 @@ public static class CompanionBuildCheck
     {
         if(!AnimalRig.LegacyPacks || !Resources.Load<GameObject>(yeti?"Riders/yeti":"Riders/slate-orange")){
             var parts=animal.GetComponentsInChildren<MeshFilter>(true);
-            Expect(parts.Length==(yeti?5:3),animal.name+" articulated parts");
+            Expect(parts.Length==(yeti?6:4),animal.name+" articulated parts");
             foreach(var part in parts) {
                 var r=part.GetComponent<MeshRenderer>();
                 var mesh=part.sharedMesh;
@@ -120,7 +120,7 @@ public static class CompanionBuildCheck
                 var tip=rig.PawPosition(0);
                 var parts=rig.Root.GetComponentsInChildren<MeshFilter>();
                 Expect((tip-limb).sqrMagnitude>.00001f ||
-                    Quaternion.Angle(parts[1].transform.localRotation,Quaternion.identity)>10,"Procedural "+action);
+                    Quaternion.Angle(parts[2].transform.localRotation,Quaternion.identity)>10,"Procedural "+action);
             } finally { UnityEngine.Object.DestroyImmediate(rig.Root.gameObject); }
             return;
         }
