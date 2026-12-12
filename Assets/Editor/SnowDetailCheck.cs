@@ -9,6 +9,20 @@ static class SnowDetailCheck
             m.Beam(Vector3.zero,Vector3.up,.1f,.06f,Color.white,sides);
             if(m.Surface.TriangleCount!=4*sides*100)throw new Exception("Beam triangle budget");
         }
+        var ice=new SnowMesh();
+        Vector3 p=Vector3.right,q=Vector3.forward;
+        ice.Quad(Vector3.zero,q,p,Vector3.zero,Color.white);
+        ice.Quad(Vector3.zero,q,q,p,Color.white);
+        var tips=ice.Surface.Build("Ice caps");
+        try {
+            var v=tips.vertices;var tris=tips.triangles;
+            if(tris.Length!=400*3)throw new Exception("Ice cap triangle budget");
+            for(int i=0;i<tris.Length;i+=3) {
+                var a=v[tris[i]];
+                if(!(Vector3.Cross(v[tris[i+1]]-a,v[tris[i+2]]-a).y>0))
+                    throw new Exception("Collapsed or reversed ice cap");
+            }
+        } finally { UnityEngine.Object.DestroyImmediate(tips); }
         var high=AlpineArt.Billow(Color.white,true);
         var low=AlpineArt.Billow(Color.white,false);
         try {

@@ -100,7 +100,16 @@ public sealed class AlpineGeometry
     }
 
     public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color) {
-        Tri(Vertex(a,color),Vertex(b,color),Vertex(c,color));
+        if(Vector3.Cross(b-a,c-a).sqrMagnitude<=1e-18f)return;
+        for(int row=0;row<=detail;row++)
+        for(int col=0;col<=detail-row;col++) {
+            float u=col/(float)detail,v=row/(float)detail;
+            int k=Vertex(a+(b-a)*u+(c-a)*v,color);
+            if(col==detail-row)continue;
+            int next=k+detail+1-row;
+            Tri(k,k+1,next);
+            if(col+1<detail-row)Tri(k+1,next+1,next);
+        }
     }
 
     public Mesh Build(string name) {

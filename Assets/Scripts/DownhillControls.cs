@@ -95,6 +95,7 @@ public sealed partial class DownhillRun
                 if(leftId<0 && Vector2.Distance(p,LeftPad)<Radius*1.42f)leftId=id;
                 else if(rightId<0 && Vector2.Distance(p,RightPad)<Radius*1.42f){
                     rightId=id;
+                    pendingFlick=Vector2.zero;
                     charging=!airborne;
                     jumpOrigin=p;
                     jumpStroke=0;
@@ -109,7 +110,10 @@ public sealed partial class DownhillRun
                     jumpStroke=rightStick.magnitude;
                     if(t.phase==TouchPhase.Ended && !airborne)queuedJump=SkiPhysics.JumpSpeed(jumpStroke);
                 }
-                if(up){rightId=-1;charging=false;rightStick=Vector2.zero;}
+                if(up){
+                    EndFlick(rightStick,t.phase==TouchPhase.Ended);
+                    rightId=-1;charging=false;rightStick=Vector2.zero;
+                }
             }
         }
         if(!leftPresent){leftId=-1;leftStick=Vector2.zero;}

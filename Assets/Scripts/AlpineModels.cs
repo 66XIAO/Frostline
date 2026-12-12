@@ -28,25 +28,48 @@ public static class AlpineModels
             var group=groups[y>1.43f || shell?1:0];
             group.Add(a);group.Add(b);group.Add(c);
         }
-        Mesh Part(List<int> group,string label) {
-            var map=new int[positions.Length];
-            var v=new List<Vector3>();var n=new List<Vector3>();var p=new List<Color32>();
-            for(int i=0;i<group.Count;i++) {
-                int sourceIndex=group[i];
-                if(map[sourceIndex]==0) {
-                    v.Add(positions[sourceIndex]);n.Add(normals[sourceIndex]);p.Add(colors[sourceIndex]);
-                    map[sourceIndex]=v.Count;
+        var split=new SurfaceParts(positions,normals,colors);
+        jacket=split.Take(groups[0],"RaceTorso",Vector3.zero);
+        helmet=split.Take(groups[1],"RaceHelmet",Vector3.zero);
+        return head?helmet:jacket;
+    }
+
+    // One source index can be used by many triangles in a fragment. Remap each
+    // referenced vertex once per group, preserving distinct paint and normal seams.
+    internal sealed class SurfaceParts {
+        readonly Vector3[] positions,normals;
+        readonly Color32[] colors;
+        readonly int[] map;
+        readonly List<Vector3> vertices=new List<Vector3>();
+        readonly List<Vector3> shading=new List<Vector3>();
+        readonly List<Color32> paint=new List<Color32>();
+        readonly List<int> used=new List<int>();
+
+        public SurfaceParts(Vector3[] positions,Vector3[] normals,Color32[] colors) {
+            this.positions=positions;
+            this.normals=normals;
+            this.colors=colors;
+            map=new int[positions.Length];
+        }
+
+        // Consumes the index list, which is local to the caller's split operation.
+        public Mesh Take(List<int> group,string label,Vector3 centre) {
+            vertices.Clear();shading.Clear();paint.Clear();used.Clear();
+            for(int i=0;i<group.Count;i++){
+                int k=group[i];
+                if(map[k]==0){
+                    vertices.Add(positions[k]-centre);shading.Add(normals[k]);paint.Add(colors[k]);
+                    used.Add(k);
+                    map[k]=vertices.Count;
                 }
-                group[i]=map[sourceIndex]-1;
+                group[i]=map[k]-1;
             }
-            var mesh=new Mesh{name=label,indexFormat=v.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
-            mesh.SetVertices(v);mesh.SetColors(p);mesh.SetNormals(n);mesh.SetTriangles(group,0);
+            foreach(int k in used)map[k]=0;
+            var mesh=new Mesh{name=label,indexFormat=vertices.Count>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            mesh.SetVertices(vertices);mesh.SetColors(paint);mesh.SetNormals(shading);mesh.SetTriangles(group,0);
             mesh.RecalculateBounds();
             return mesh;
         }
-        jacket=Part(groups[0],"RaceTorso");
-        helmet=Part(groups[1],"RaceHelmet");
-        return head?helmet:jacket;
     }
 
     public static Mesh Get(string name)

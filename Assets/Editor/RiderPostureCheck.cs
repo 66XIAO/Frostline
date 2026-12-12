@@ -73,6 +73,17 @@ static class RiderPostureCheck
             SkiPhysics.Step,streamline:tuck);
         check(Glide(1).magnitude>Glide(0).magnitude && Glide(1).x<Glide(0).x &&
             (Glide(1,true)-Glide(0,true)).sqrMagnitude<1e-9f,"Tuck trades grip for speed and brake cancels it");
+        void Invoke(string method,params object[] args)=>type.GetMethod(method,flags).Invoke(run,args);
+        Invoke("Jump",13f);
+        Invoke("EndFlick",Vector2.one,false);
+        check((Vector2)Get("pendingFlick")==Vector2.zero,"Cancelled touch queues no trick");
+        Invoke("EndFlick",Vector2.one,true);
+        Invoke("AnimateTrick",SkiPhysics.Step,Vector2.zero,false);
+        check((bool)Get("stunt") && (string)Get("activeTrick")=="CORK 360" &&
+              (Vector2)Get("pendingFlick")==Vector2.zero,"Short release survives a frame without a physics tick");
+        Invoke("EndFlick",Vector2.one,true);
+        check((Vector2)Get("pendingFlick")==Vector2.zero,"A held trick cannot queue another on release");
+        Trial(MountainEncounters.Ride.None);
         var gaze=pelvis.Find("Gaze");
         var left=skier.Find("Ankle L");var right=skier.Find("Ankle R");
         var oldMobility=(float)Get("poseMobility");

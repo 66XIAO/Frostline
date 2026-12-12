@@ -40,7 +40,7 @@ public sealed partial class DownhillRun : MonoBehaviour
     Vector2 velocity;
     bool onIce, charging, audioSettings;
     float queuedJump, jumpStroke, streamline;
-    Vector2 jumpOrigin;
+    Vector2 jumpOrigin,pendingFlick;
     int score,gates,combo,checkpointGates,checkpointScore;
     const int StrugglesToStand=3;
     bool fallen,insideSolid;
@@ -145,8 +145,8 @@ public sealed partial class DownhillRun : MonoBehaviour
         wake.Reset();ReleaseSticks();stage=Stage.Skiing;feedbackTime=0;Pose(1,true);
         gateContact.Reset();weather.Update(Distance,chase,0,true,time);
     }
-    void ReleaseSticks(){EndOrbit();leftId=rightId=-1;leftStick=rightStick=Vector2.zero;charging=false;jumpStroke=queuedJump=streamline=0;}
-    void ClearTrick(){trickRotation=Quaternion.identity;stunt=grab=didGrab=committed=false;finishedTurns=trickPoints=0;turnTime=airTime=landingPoseTime=0;}
+    void ReleaseSticks(){EndOrbit();leftId=rightId=-1;leftStick=rightStick=pendingFlick=Vector2.zero;charging=false;jumpStroke=queuedJump=streamline=0;}
+    void ClearTrick(){pendingFlick=Vector2.zero;trickRotation=Quaternion.identity;stunt=grab=didGrab=committed=false;finishedTurns=trickPoints=0;turnTime=airTime=landingPoseTime=0;}
     void Say(string words){feedback=words;feedbackTime=1.5f;}
     void Jump(float power)
     {
@@ -389,8 +389,18 @@ public sealed partial class DownhillRun : MonoBehaviour
         }
         course.Stream(origin,z);
     }
+    // A short flick can cross the threshold only in the touch-up event, even
+    // on a display frame that has no fixed step. Consume that impulse exactly once.
+    void EndFlick(Vector2 stroke,bool completed) {
+        pendingFlick=completed && airborne && !charging && !committed && !stunt &&
+            stroke.magnitude>.52f?stroke:Vector2.zero;
+    }
     void AnimateTrick(float dt,Vector2 stick,bool hold)
     {
+        if(pendingFlick!=Vector2.zero){
+            if(stick.magnitude<.30f)stick=pendingFlick;
+            pendingFlick=Vector2.zero;
+        }
         if(stick.magnitude<.30f)committed=false;
         if(!stunt && !committed && stick.magnitude>.52f){
             var direction=stick.normalized;

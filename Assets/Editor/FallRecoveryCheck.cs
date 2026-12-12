@@ -25,6 +25,14 @@ static class FallRecoveryCheck
             Call("TickRideLoss",.09f);
             var wreck=run.transform.Find("Broken rescue sled");
             check(wreck && wreck.gameObject.activeInHierarchy && wreck.childCount>=8,"Visible wreck has separate runners, benches and hull sections");
+            long indices=0,vertices=0;
+            foreach(var part in wreck.GetComponentsInChildren<MeshFilter>()){
+                indices+=part.sharedMesh.GetIndexCount(0);
+                vertices+=part.sharedMesh.vertexCount;
+            }
+            var whole=animals.Sled.GetComponent<MeshFilter>().sharedMesh;
+            check(indices==whole.GetIndexCount(0) && vertices<indices/2,
+                $"Wreck retains {indices/3} triangles with {vertices} indexed vertices");
             Call("Stumble","IMPACT  /  RECOVER");
             check(!animals.YetiProne,"One contact cannot consume the next protection");
             Hit();

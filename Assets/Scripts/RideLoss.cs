@@ -149,21 +149,14 @@ public sealed partial class DownhillRun
             material=new Material(sled.GetComponent<MeshRenderer>().sharedMaterial){name="Rescue sled fragments"};
             material.EnableKeyword("FROSTLINE_WRECK");
             var fragments=new List<Piece>();
+            var split=new AlpineModels.SurfaceParts(vertices,normals,colors);
             for(int i=0;i<groups.Length;i++){
                 var group=groups[i];
                 if(group.Count==0)continue;
-                var points=new Vector3[group.Count];var shading=new Vector3[group.Count];
-                var paint=new Color32[group.Count];var triangles=new int[group.Count];
                 var bounds=new Bounds(vertices[group[0]],Vector3.zero);
-                for(int j=0;j<group.Count;j++)bounds.Encapsulate(vertices[group[j]]);
-                for(int j=0;j<group.Count;j++){
-                    int k=group[j];points[j]=vertices[k]-bounds.center;shading[j]=normals[k];
-                    paint[j]=colors[k];triangles[j]=j;
-                }
-                var mesh=new Mesh{name=Names[i],indexFormat=group.Count>65535?
-                    UnityEngine.Rendering.IndexFormat.UInt32:UnityEngine.Rendering.IndexFormat.UInt16,
-                    vertices=points,normals=shading,colors32=paint,triangles=triangles};
-                mesh.RecalculateBounds();mesh.UploadMeshData(true);
+                foreach(int k in group)bounds.Encapsulate(vertices[k]);
+                var mesh=split.Take(group,Names[i],bounds.center);
+                mesh.UploadMeshData(true);
                 var obj=new GameObject(Names[i]);obj.transform.SetParent(root,false);
                 obj.AddComponent<MeshFilter>().sharedMesh=mesh;
                 obj.AddComponent<MeshRenderer>().sharedMaterial=material;

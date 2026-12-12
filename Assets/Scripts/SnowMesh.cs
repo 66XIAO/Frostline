@@ -8,8 +8,17 @@ public sealed class SnowMesh
 
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint)
     {
-        Tri(a, b, c, tint);
-        Tri(a, c, d, tint);
+        // At the two tips of a lens of ice a pair of corners coincide. Split the
+        // opposite edge instead of generating an entire row of zero-area faces.
+        if(a==d) {
+            var half=(b+c)*.5f;
+            Tri(a,b,half,tint);Tri(a,half,c,tint);
+        } else if(b==c) {
+            var half=(a+d)*.5f;
+            Tri(a,b,half,tint);Tri(half,b,d,tint);
+        } else {
+            Tri(a,b,c,tint);Tri(a,c,d,tint);
+        }
     }
 
     public void Taper(Vector3 p, float radius, float height, float topRadius, int sides, Color tint, float aspect = 1f)
