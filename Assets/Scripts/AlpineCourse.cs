@@ -245,7 +245,7 @@ public sealed class AlpineCourse
 
     public void Stream(long newOrigin,float z)
     {
-        if(ResortActive)return;
+        if(ResortActive){resort.Stream(z);return;}
         long centerChunk=newOrigin/ChunkSize+Mathf.FloorToInt(z/ChunkSize);
         if(centerChunk==lastChunk && origin==newOrigin) {
             if(detailCell!=Mathf.FloorToInt(z/8))RefreshDetail(centerChunk,z);
@@ -264,7 +264,11 @@ public sealed class AlpineCourse
         foreach(var entry in chunks)
             if(entry.Key<centerChunk-4 || entry.Key>centerChunk+4) retired.Add(entry.Key);
         foreach(long key in retired){
-            Object.Destroy(chunks[key].gameObject);chunks.Remove(key);
+            // Destroy is deferred until the end of the frame. Retired meshes must not be
+            // visible to the current camera or a second fixed step in this same frame.
+            var retiredChunk=chunks[key].gameObject;
+            retiredChunk.SetActive(false);
+            Object.Destroy(retiredChunk);chunks.Remove(key);
         }
         float first=(centerChunk-4)*ChunkSize-origin, end=(centerChunk+5)*ChunkSize-origin;
         markers.RemoveAll(marker=>marker.z<first || marker.z>=end);
@@ -295,16 +299,18 @@ public sealed class AlpineCourse
             var m=new SnowMesh();
             var scenery=new SectorScenery();
             var terrain=new SnowRow(start);
+            var patches=new SnowPatch[ChunkSize/(GridStep*SnowPatch.Rows)];
+            for(int i=0;i<patches.Length;i++)patches[i]=new SnowPatch(start+i*GridStep*SnowPatch.Rows);
             for(int z=start;z<start+ChunkSize;z+=GridStep){
             var next=new SnowRow(z+GridStep);
-            for(int col=-46;col<46;col+=GridStep){
+            for(int col=-SnowPatch.Columns;col<SnowPatch.Columns;col+=GridStep){
                 Color c=Color.Lerp(Snow,new Color(.64f,.80f,.88f),Mathf.InverseLerp(10,32,Mathf.Abs(col)));
                 float lipDistance=terrain.along;
                 if(lipDistance>0 && lipDistance<24)c=Color.Lerp(c,new Color(.53f,.72f,.81f),.25f*Mathf.Sin(lipDistance*Mathf.PI/24));
                 float ribbon=.5f+.5f*Mathf.Sin(z*.082f+col*.36f);
                 c=Color.Lerp(c,new Color(.75f,.86f,.93f),.18f*ribbon);
                 var a=next.Vertex(col,true);var b=next.Vertex(col+GridStep,true);
-                m.Quad(terrain.Vertex(col),a,b,terrain.Vertex(col+GridStep),c);
+                patches[(z-start)/(GridStep*SnowPatch.Rows)].Add(terrain.Vertex(col),a,b,terrain.Vertex(col+GridStep),c);
                 if(next.cliff){
                     var lowA=next.Vertex(col);var lowB=next.Vertex(col+GridStep);
                     // The lip and foot share a Z coordinate. Expose strata on the vertical face.
@@ -395,7 +401,9 @@ public sealed class AlpineCourse
                 gate.leftPole=PlacePole(chunk.transform,gate,-1);
                 gate.rightPole=PlacePole(chunk.transform,gate,1);
             }
-            return scenery.Attach(chunk,material);
+            var detail=scenery.Attach(chunk,material);
+            detail.AttachSnow(patches,snowReceiver);
+            return detail;
     }
 
     Renderer PlacePole(Transform chunk,Marker gate,int side)

@@ -1,21 +1,10 @@
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 // Flat-shaded geometry. Each static chunk uses one mesh and one material.
 public sealed class SnowMesh
 {
-    readonly List<Vector3> vertices = new List<Vector3>();
-    readonly List<Color32> colors = new List<Color32>();
-    readonly List<int> indices = new List<int>();
-
-    public void Tri(Vector3 a, Vector3 b, Vector3 c, Color tint)
-    {
-        int i = vertices.Count;
-        vertices.Add(a); vertices.Add(b); vertices.Add(c);
-        colors.Add(tint); colors.Add(tint); colors.Add(tint);
-        indices.Add(i); indices.Add(i + 1); indices.Add(i + 2);
-    }
+    public readonly AlpineGeometry Surface=new AlpineGeometry(AlpineGeometry.Fine);
+    public void Tri(Vector3 a,Vector3 b,Vector3 c,Color tint)=>Surface.Triangle(a,b,c,tint);
 
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint)
     {
@@ -38,13 +27,8 @@ public sealed class SnowMesh
 
     public GameObject Bake(string name, Material material, Transform parent)
     {
-        var mesh = new Mesh { name = name, indexFormat = vertices.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
-        mesh.SetVertices(vertices);
-        mesh.SetColors(colors);
-        mesh.SetTriangles(indices, 0);
-        mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
-        mesh.UploadMeshData(true);
+        var mesh = Surface.Build(name);
+        if(mesh.vertexCount>0)mesh.UploadMeshData(true);
         var go = new GameObject(name);
         go.transform.SetParent(parent, false);
         go.AddComponent<MeshFilter>().sharedMesh = mesh;

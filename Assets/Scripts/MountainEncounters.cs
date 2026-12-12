@@ -44,6 +44,25 @@ public sealed class MountainEncounters
     public float SpeedBonus => (Has(Ride.Penguin)?6f:0f)+(Has(Ride.Yeti)?(YetiProne?4.5f:8f)*paceScale:0f);
     readonly AnimalRig[] animals=new AnimalRig[2];
     readonly Transform[] clouds=new Transform[3];
+    readonly MeshFilter[] billows=new MeshFilter[66];
+    readonly Mesh[] nearCloud=new Mesh[4],farCloud=new Mesh[4];
+    bool denseCloud;
+
+    public void Dispose(){
+        for(int i=0;i<4;i++){
+            if(Application.isPlaying){
+                Object.Destroy(nearCloud[i]);Object.Destroy(farCloud[i]);
+            }else{
+                Object.DestroyImmediate(nearCloud[i]);Object.DestroyImmediate(farCloud[i]);
+            }
+        }
+    }
+    void SetCloudDetail(bool near) {
+        if(near==denseCloud)return;
+        denseCloud=near;
+        var models=near?nearCloud:farCloud;
+        for(int i=0;i<billows.Length;i++)billows[i].sharedMesh=models[i%2==0?i/22:3];
+    }
     readonly double[] runners=new double[2];
     readonly int[] passes=new int[2];
     public static float Pursuit(float seconds)=>Mathf.Lerp(11.5f,25f,Mathf.SmoothStep(0,1,Mathf.Clamp01(seconds/155f)));
@@ -65,16 +84,31 @@ public sealed class MountainEncounters
         Sled.gameObject.SetActive(false);
         animals[0]=new AnimalRig(false,root,mat);
         animals[1]=new AnimalRig(true,root,mat);
+        for(int i=0;i<4;i++){
+            Color paint=i==3?Snow:Color.Lerp(new Color(.68f,.78f,.85f),Snow,(2-i)*.34f);
+            nearCloud[i]=AlpineArt.Billow(paint,true);
+            farCloud[i]=AlpineArt.Billow(paint,false);
+        }
+        int cursor=0;
+        void Puff(Transform parent,Vector3 center,Vector3 scale,int shade) {
+            var go=new GameObject("Shared powder");
+            go.transform.SetParent(parent,false);
+            go.transform.localPosition=center;
+            go.transform.localScale=scale;
+            var filter=billows[cursor++]=go.AddComponent<MeshFilter>();
+            filter.sharedMesh=farCloud[shade];
+            go.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        }
         for(int layer=0;layer<clouds.Length;layer++){
-            var m=new SnowMesh();var noise=new System.Random(85+layer);
+            var noise=new System.Random(85+layer);
+            var group=clouds[layer]=new GameObject("Avalanche billows "+layer).transform;
+            group.SetParent(root,false);
             for(int i=-5;i<=5;i++){
                 float r=2.4f+(float)noise.NextDouble()*2.4f;
                 var p=new Vector3(i*4.8f,r*.38f,(float)noise.NextDouble()*3f);
-                m.Oval(p,new Vector3(r*1.5f,r*(1+layer*.30f),r),
-                    Color.Lerp(new Color(.68f,.78f,.85f),Snow,(2-layer)*.34f));
-                m.Oval(p+new Vector3(-1.5f,r*.75f,-.7f),new Vector3(r*.7f,r*.64f,r*.8f),Snow);
+                Puff(group,p,new Vector3(r*1.5f,r*(1+layer*.30f),r),layer);
+                Puff(group,p+new Vector3(-1.5f,r*.75f,-.7f),new Vector3(r*.7f,r*.64f,r*.8f),3);
             }
-            clouds[layer]=m.Bake("Avalanche billows "+layer,mat,root).transform;
         }
     }
     public void OpenGap(float metres)=>Gap=Mathf.Clamp(Gap+metres,0,110);
@@ -150,6 +184,7 @@ public sealed class MountainEncounters
                 }
             }
         }
+        SetCloudDetail(Gap<(denseCloud?27:23));
         float front=z-Gap;
         for(int i=0;i<clouds.Length;i++){
             float depth=front-i*4;

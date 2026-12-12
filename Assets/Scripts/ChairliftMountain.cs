@@ -14,6 +14,20 @@ public sealed class ChairliftMountain : MonoBehaviour
     float[] heights;
     Mesh[] models;
     readonly List<Mesh> snowTiles=new List<Mesh>();
+    readonly List<ResortSnowTile> snowDetail=new List<ResortSnowTile>();
+    readonly List<(float z,MeshFilter part,Mesh low,Mesh high)> trailDetail=new List<(float,MeshFilter,Mesh,Mesh)>();
+    int detailCell=int.MinValue;
+    public void Stream(float z){
+        int cell=Mathf.FloorToInt(z/8);
+        if(cell==detailCell)return;
+        detailCell=cell;
+        float x=TrailCenter(z);
+        foreach(var tile in snowDetail)tile.Update(x,z);
+        foreach(var item in trailDetail){
+            Mesh wanted=Mathf.Abs(z-item.z)<36?item.high:item.low;
+            if(item.part.sharedMesh!=wanted)item.part.sharedMesh=wanted;
+        }
+    }
     readonly List<Batch> batches=new List<Batch>();
     public readonly List<AlpineCourse.Solid> solids=new List<AlpineCourse.Solid>();
     readonly Plane[] planes=new Plane[6];
@@ -63,6 +77,10 @@ public sealed class ChairliftMountain : MonoBehaviour
         scenery=Resources.Load<Material>("ChairliftMaterial");
         var data=Resources.Load<TextAsset>("ChairliftMountain");
         if(!data){BuildValley();return;}
+        if(!scenery) {
+            scenery=new Material(Resources.Load<Shader>("SnowColor")){enableInstancing=SystemInfo.supportsInstancing};
+            ownsMaterial=true;
+        }
         using(var reader=new BinaryReader(new MemoryStream(data.bytes))){
             if(reader.ReadInt32()!=0x31524d43)throw new InvalidDataException("Chairlift mountain format");
             columns=reader.ReadInt32();rows=reader.ReadInt32();
@@ -106,30 +124,45 @@ public sealed class ChairliftMountain : MonoBehaviour
         scenery=mat;
         ownsMaterial=true;
         var rng=new System.Random(4007);
-        void Place(string id,float x,float z,float scale,bool solid=false) {
-            var point=new Vector3(x,Height(x,z)-.14f,z);
+        void Place(string id,float x,float z,float scale,bool solid=false,float lift=-.14f) {
+            var point=new Vector3(x,Height(x,z)+lift,z);
+            var low=AlpineModels.Get(id+"Far");
+            var high=AlpineModels.Get(id+"Near");
             for(int copy=-1;copy<=1;copy++) {
-                var piece=AlpineModels.Place(id,mat,transform,point+copy*SectionStep);
+                var piece=AlpineModels.Place(id+"Far",mat,transform,point+copy*SectionStep);
+                trailDetail.Add((piece.localPosition.z,piece.GetComponent<MeshFilter>(),low,high));
                 piece.localScale=Vector3.one*scale;
                 if(!solid)continue;
-                var box=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+                var box=high.bounds;
                 solids.Add(new AlpineCourse.Solid(piece.localPosition+box.center*scale,
                     box.size*scale+Vector3.up*3,0));
             }
+        }
+        var cable=new SnowMesh();
+        Vector3 Anchor(float z){
+            float x=TrailCenter(z)+16;
+            return new Vector3(x+2,Height(x,z)+7.86f,z);
         }
         for(int z=FirstRow;z<LastRow;z+=10) {
             float mid=TrailCenter(z);
             for(int side=-1;side<=1;side+=2) {
                 float offset=rng.Next(21,54);
-                Place(rng.Next(2)==0?"SnowFirFar":"SnowSpruceFar",mid+side*offset,z,rng.Next(5,12));
+                Place(rng.Next(2)==0?"SnowFir":"SnowSpruce",mid+side*offset,z,rng.Next(5,12));
             }
             if(z%50==0) {
-                Place("LiftTowerFar",mid+16,z,1);
-                Place("LiftCabinFar",mid+18,z,1);
+                Place("LiftTower",mid+16,z,1);
+                var a=Anchor(z);var b=Anchor(z+50);
+                var hanger=(a+b)*.5f;
+                cable.Beam(a,b,.047f,.047f,AlpineArt.Ink,5);
+                Place("LiftCabin",hanger.x,hanger.z,1,false,hanger.y-Height(hanger.x,hanger.z)-2.34f);
             }
-            if(z%100==0)Place("SummitChaletFar",mid-20,z,1);
+            if(z%100==0)Place("SummitChalet",mid-20,z,1,false,1.2f);
         }
-        Place("BaseChaletNear",33,815,1,true);
+        var line=cable.Bake("Valley chairlift",mat,transform);
+        snowTiles.Add(line.GetComponent<MeshFilter>().sharedMesh);
+        for(int copy=-1;copy<=1;copy+=2)
+            Object.Instantiate(line,transform,false).transform.localPosition=copy*SectionStep;
+        Place("BaseChalet",33,815,1,true,.48f);
     }
     bool ownsMaterial;
     static Vector3 Vector(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
@@ -150,7 +183,7 @@ public sealed class ChairliftMountain : MonoBehaviour
     }
     void BuildSnow(byte[] shades){
         var snowReceiver=Resources.Load<Material>("SnowReceiver");
-        const int cells=32;
+        const int cells=16;
         int start=(FirstRow+StartZ-ZMin)/Step,end=(LastRow+StartZ-ZMin)/Step;
         for(int j=start;j<end;j+=cells)for(int i=0;i<columns-1;i+=cells){
             int w=Mathf.Min(cells+1,columns-i),h=Mathf.Min(cells+1,end-j+1);
@@ -169,10 +202,14 @@ public sealed class ChairliftMountain : MonoBehaviour
             }
             var mesh=new Mesh{name="Resort snow",vertices=vertices,normals=normals,colors32=colors,triangles=indices};
             mesh.UploadMeshData(true);snowTiles.Add(mesh);
+            var detail=new ResortSnowTile(w,h,vertices,normals,colors,mesh);
+            snowDetail.Add(detail);
             for(int copy=-1;copy<=1;copy++){
                 var tile=new GameObject("Resort snow");tile.transform.SetParent(transform,false);
                 tile.transform.localPosition=copy*SectionStep;
-                tile.AddComponent<MeshFilter>().sharedMesh=mesh;
+                var filter=tile.AddComponent<MeshFilter>();
+                filter.sharedMesh=mesh;
+                detail.Register(copy,filter);
                 tile.AddComponent<MeshRenderer>().sharedMaterial=snowReceiver;
             }
         }
@@ -215,7 +252,7 @@ public sealed class ChairliftMountain : MonoBehaviour
         GeometryUtility.CalculateFrustumPlanes(chase,planes);
         foreach(var batch in batches){
             if(!GeometryUtility.TestPlanesAABB(planes,batch.bounds))continue;
-            if(SystemInfo.supportsInstancing){
+            if(SystemInfo.supportsInstancing && scenery.enableInstancing){
                 var render=new RenderParams(scenery){camera=chase,worldBounds=batch.bounds,lightProbeUsage=LightProbeUsage.Off};
                 Graphics.RenderMeshInstanced(render,batch.mesh,0,batch.poses);
             }else{
@@ -226,6 +263,7 @@ public sealed class ChairliftMountain : MonoBehaviour
     void OnDestroy(){
         if(ownsMaterial && scenery)Destroy(scenery);
         if(models!=null)foreach(var mesh in models)if(mesh)Destroy(mesh);
+        foreach(var tile in snowDetail)tile.Dispose();
         foreach(var mesh in snowTiles)Destroy(mesh);
     }
 }

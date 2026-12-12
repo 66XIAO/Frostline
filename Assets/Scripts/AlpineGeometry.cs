@@ -99,8 +99,13 @@ public sealed class AlpineGeometry
         }
     }
 
+    public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color) {
+        Tri(Vertex(a,color),Vertex(b,color),Vertex(c,color));
+    }
+
     public Mesh Build(string name) {
         var mesh = new Mesh { name = name, indexFormat = points.Count > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16 };
+        if(points.Count==0)return mesh;
         mesh.SetVertices(points);
         mesh.SetColors(paint);
         mesh.SetTriangles(faces, 0);

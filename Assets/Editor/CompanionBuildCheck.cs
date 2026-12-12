@@ -8,13 +8,15 @@ public static class CompanionBuildCheck
     public static void Run()
     {
         TrailCollectionCheck.Run();
+        SnowDetailCheck.Geometry();
         if(Resources.Load<Shader>("WeatherSky")==null)
             throw new Exception("Missing WeatherSky shader");
         GameObject root=new GameObject("Temporary companion verification");
         var material=new Material(Resources.Load<Shader>("SnowColor"));
+        MountainEncounters encounters=null;
         try {
             var course=new AlpineCourse(material,root.transform);
-            var encounters=new MountainEncounters(material,root.transform,course);
+            encounters=new MountainEncounters(material,root.transform,course);
             encounters.Reset();
             encounters.Present(0,38,course.Center(38)+1.4f,0,0,true);
             Expect(encounters.Has(MountainEncounters.Ride.Penguin) && encounters.SpeedBonus==6,"Penguin pickup");
@@ -65,6 +67,7 @@ public static class CompanionBuildCheck
             Expect(font!=null && font.HasCharacter('雪') && font.HasCharacter('A'),"Chinese and Latin glyphs");
             Debug.Log($"Frostline {Application.version}: companion, gate clearance and weather checks passed.");
         } finally {
+            encounters?.Dispose();
             foreach(var f in root.GetComponentsInChildren<MeshFilter>(true))
                 if(f.sharedMesh!=null && !EditorUtility.IsPersistent(f.sharedMesh))UnityEngine.Object.DestroyImmediate(f.sharedMesh);
             UnityEngine.Object.DestroyImmediate(root);UnityEngine.Object.DestroyImmediate(material);

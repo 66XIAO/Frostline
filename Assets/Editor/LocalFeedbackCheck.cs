@@ -168,6 +168,7 @@ public static class LocalFeedbackCheck {
                     }
                     Check(!(bool)Get("airborne") && (int)Get("score")>0 && ((string)Get("feedback")).StartsWith(ride==MountainEncounters.Ride.Both?"BARREL ROLL":"CORK 360"),"Landed trick "+Get("feedback"));
                 }
+                SnowDetailCheck.Stream(course,run.transform,Check);
                 AuroraCheck.Run(run,course,animals,Check);
                 EngineeringCheck.Run(run,course,Check);
                 EngineeringCheck.CheckTurnRadii(run,course,animals,Check,Note);

@@ -8,32 +8,15 @@ public static class AlpineArt
 
     public static void Beam(this SnowMesh m, Vector3 a, Vector3 b, float r, float end, Color c, int sides=8)
     {
-        Vector3 axis=(b-a).normalized;
-        Vector3 u=Vector3.Cross(axis,Mathf.Abs(axis.y)>.9f?Vector3.forward:Vector3.up).normalized;
-        Vector3 v=Vector3.Cross(axis,u);
-        for(int i=0;i<sides;i++)
-        {
-            float t=i*2*Mathf.PI/sides, s=(i+1)*2*Mathf.PI/sides;
-            Vector3 p=u*Mathf.Cos(t)+v*Mathf.Sin(t), q=u*Mathf.Cos(s)+v*Mathf.Sin(s);
-            m.Quad(a+p*r,a+q*r,b+q*end,b+p*end,c);
-            m.Tri(b,b+p*end,b+q*end,c);
-            m.Tri(a,a+q*r,a+p*r,c);
-        }
+        m.Surface.Rail(a,b,r,end,c,sides);
     }
 
-    public static void Oval(this SnowMesh m,Vector3 center,Vector3 size,Color c)
-    {
-        const int n=12, bands=7;
-        for(int j=0;j<bands;j++)
-        for(int i=0;i<n;i++)
-        {
-            Vector3 P(int k,int h)
-            {
-                float a=k*Mathf.PI*2/n,b=h*Mathf.PI/bands-Mathf.PI*.5f;
-                return center+Vector3.Scale(size,new Vector3(Mathf.Cos(b)*Mathf.Cos(a),Mathf.Sin(b),Mathf.Cos(b)*Mathf.Sin(a)));
-            }
-            m.Quad(P(i,j),P(i,j+1),P(i+1,j+1),P(i+1,j),c);
-        }
+    // The old 12 × 7 quad oval submitted 168 triangles including collapsed pole pairs.
+    // Keep that reference count but close the refined surface with proper pole fans.
+    public static Mesh Billow(Color color,bool close) {
+        var shape=new AlpineGeometry(close?AlpineGeometry.Fine:1);
+        shape.Ellipsoid(Vector3.zero,Vector3.one,color,12,7);
+        return shape.Build("Powder billow");
     }
 
     public static Transform Skier(Material mat,Transform parent)

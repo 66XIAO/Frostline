@@ -13,6 +13,11 @@ public sealed class SectorDetail : MonoBehaviour
     List<Item> items;
     GameObject nearRoot,distantRoot;
     Material material;
+    SnowPatch[] patches;
+    public void AttachSnow(SnowPatch[] snow,Material receiver){
+        patches=snow;
+        foreach(var patch in patches)patch.Attach(transform,receiver);
+    }
 
     public void Init(List<Item> models,Mesh combined,Material paint) {
         terrain=GetComponent<MeshFilter>().sharedMesh;
@@ -40,12 +45,16 @@ public sealed class SectorDetail : MonoBehaviour
         }
         if(nearRoot && nearRoot.activeSelf!=close)nearRoot.SetActive(close);
         if(distantRoot.activeSelf==close)distantRoot.SetActive(!close);
-        if(!close)return;
         float localZ=z-transform.position.z;
+        foreach(var patch in patches)patch.Update(localZ);
+        if(!close)return;
         foreach(var item in items) {
             Mesh desired=Mathf.Abs(item.position.z-localZ)<36?item.high:item.low;
             if(item.filter.sharedMesh!=desired)item.filter.sharedMesh=desired;
         }
     }
-    void OnDestroy(){Destroy(terrain);Destroy(distantMesh);}
+    void OnDestroy(){
+        if(patches!=null)foreach(var patch in patches)patch.Dispose();
+        Destroy(terrain);Destroy(distantMesh);
+    }
 }
