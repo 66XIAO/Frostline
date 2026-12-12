@@ -6,6 +6,8 @@ public static class AlpineModels
 {
     static Dictionary<string, Mesh> models;
 
+    public static bool OriginalOutfit { get; private set; }
+
     public static Mesh Get(string name)
     {
         if (models == null) {
@@ -13,12 +15,24 @@ public static class AlpineModels
             var index = new Dictionary<string, Mesh>();
             foreach (var path in new[]{"AlpineCollection","ResortScenery","RidingKit"}) {
                 var catalogue=Resources.Load<GameObject>(path);
+                if (!catalogue) continue;
                 foreach(var part in catalogue.GetComponentsInChildren<MeshFilter>(true))
-                    index.Add(part.name,part.sharedMesh);
+                    if (part.sharedMesh) index[part.name] = part.sharedMesh;
             }
+            // A partial outfit must not render two heads, or leave the skier headless.
+            OriginalOutfit = System.Array.TrueForAll(TrailCollection.Equipment,
+                key => key=="RaceHelmet" || key=="RaceScarf" || index.ContainsKey(key));
+            if (!OriginalOutfit)
+                foreach (var piece in TrailCollection.Equipment) index.Remove(piece);
             models = index;
         }
-        return models[name];
+        if (models.TryGetValue(name,out var mesh) && mesh) return mesh;
+        bool far = name.EndsWith("Far",System.StringComparison.Ordinal);
+        bool near = name.EndsWith("Near",System.StringComparison.Ordinal);
+        string key = far || near ? name.Substring(0,name.Length-(far?3:4)) : name;
+        mesh = TrailCollection.Make(key, far || name=="Racer" ? 1 : AlpineGeometry.Fine);
+        mesh.name = name;
+        return models[name] = mesh;
     }
 
     public static Transform Place(string model, Material material, Transform parent, Vector3 joint)
@@ -32,31 +46,25 @@ public static class AlpineModels
     }
 }
 
-// All instances of static furniture in a sector share one draw call at each detail level.
+// Keep one combined draw for distant sectors. Up close, share catalogue meshes between
+// instances instead of copying hundreds of thousands of vertices every time we stream.
 public sealed class SectorScenery
 {
-    readonly List<CombineInstance> near = new List<CombineInstance>(), far = new List<CombineInstance>();
-    public void Add(string model, Vector3 p, Vector3 scale, float yaw=0)
-    {
-        var pose = Matrix4x4.TRS(p,Quaternion.Euler(0,yaw,0),scale);
-        near.Add(new CombineInstance { mesh=AlpineModels.Get(model+"Near"), transform=pose });
-        far.Add(new CombineInstance { mesh=AlpineModels.Get(model+"Far"), transform=pose });
+    readonly List<SectorDetail.Item> items=new List<SectorDetail.Item>();
+    readonly List<CombineInstance> far=new List<CombineInstance>();
+    public void Add(string model, Vector3 p, Vector3 scale, float yaw=0) {
+        var rotation=Quaternion.Euler(0,yaw,0);
+        var low=AlpineModels.Get(model+"Far");
+        items.Add(new SectorDetail.Item { position=p,rotation=rotation,scale=scale,
+            high=AlpineModels.Get(model+"Near"),low=low });
+        far.Add(new CombineInstance { mesh=low, transform=Matrix4x4.TRS(p,rotation,scale) });
     }
-    public SectorDetail Attach(GameObject chunk,Material material)
-    {
-        var part = new GameObject("Sector furniture");
-        part.transform.SetParent(chunk.transform,false);
-        var filter = part.AddComponent<MeshFilter>();
-        part.AddComponent<MeshRenderer>().sharedMaterial = material;
-        var detail = chunk.AddComponent<SectorDetail>();
-        detail.Init(chunk.GetComponent<MeshFilter>().sharedMesh,filter,Combine(near),Combine(far));
+    public SectorDetail Attach(GameObject chunk,Material material) {
+        var combined=new Mesh { name="Distant sector", indexFormat=IndexFormat.UInt32 };
+        combined.CombineMeshes(far.ToArray(),true,true);
+        combined.UploadMeshData(true);
+        var detail=chunk.AddComponent<SectorDetail>();
+        detail.Init(items,combined,material);
         return detail;
-    }
-    static Mesh Combine(List<CombineInstance> instances)
-    {
-        var mesh = new Mesh { name="Sector scenery", indexFormat=IndexFormat.UInt32 };
-        mesh.CombineMeshes(instances.ToArray(),true,true);
-        mesh.UploadMeshData(true);
-        return mesh;
     }
 }

@@ -1,17 +1,51 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public sealed class SectorDetail : MonoBehaviour
 {
-    MeshFilter filter;
-    Mesh ground, near, far;
-    public void Init(Mesh terrain, MeshFilter target, Mesh high, Mesh low)
-    {
-        ground=terrain;filter=target;near=high;far=low;
+    public sealed class Item {
+        public Vector3 position,scale;
+        public Quaternion rotation;
+        public Mesh high,low;
+        public MeshFilter filter;
     }
-    public void SetNear(bool close)
-    {
-        Mesh wanted=close?near:far;
-        if(filter.sharedMesh!=wanted)filter.sharedMesh=wanted;
+    Mesh terrain,distantMesh;
+    List<Item> items;
+    GameObject nearRoot,distantRoot;
+    Material material;
+
+    public void Init(List<Item> models,Mesh combined,Material paint) {
+        terrain=GetComponent<MeshFilter>().sharedMesh;
+        distantMesh=combined;
+        material=paint;
+        items=models;
+        distantRoot=new GameObject("Distant furniture");
+        distantRoot.transform.SetParent(transform,false);
+        distantRoot.AddComponent<MeshFilter>().sharedMesh=combined;
+        distantRoot.AddComponent<MeshRenderer>().sharedMaterial=paint;
     }
-    void OnDestroy(){Destroy(ground);Destroy(near);Destroy(far);}
+    public void SetNear(bool close,float z) {
+        if(close && !nearRoot) {
+            nearRoot=new GameObject("Shared scenery");
+            nearRoot.transform.SetParent(transform,false);
+            foreach(var item in items) {
+                var piece=new GameObject(item.high.name);
+                piece.transform.SetParent(nearRoot.transform,false);
+                piece.transform.localPosition=item.position;
+                piece.transform.localRotation=item.rotation;
+                piece.transform.localScale=item.scale;
+                item.filter=piece.AddComponent<MeshFilter>();
+                piece.AddComponent<MeshRenderer>().sharedMaterial=material;
+            }
+        }
+        if(nearRoot && nearRoot.activeSelf!=close)nearRoot.SetActive(close);
+        if(distantRoot.activeSelf==close)distantRoot.SetActive(!close);
+        if(!close)return;
+        float localZ=z-transform.position.z;
+        foreach(var item in items) {
+            Mesh desired=Mathf.Abs(item.position.z-localZ)<36?item.high:item.low;
+            if(item.filter.sharedMesh!=desired)item.filter.sharedMesh=desired;
+        }
+    }
+    void OnDestroy(){Destroy(terrain);Destroy(distantMesh);}
 }

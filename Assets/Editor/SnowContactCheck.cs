@@ -22,6 +22,8 @@ static class SnowContactCheck
         }
         if (animal)
         {
+            foreach(var part in root.GetComponentsInChildren<MeshFilter>())
+                if(part.GetComponent<Renderer>().enabled) Add(part.transform,part.sharedMesh.vertices);
             var baked = new Mesh();
             try
             {

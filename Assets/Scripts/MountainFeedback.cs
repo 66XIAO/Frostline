@@ -94,6 +94,12 @@ public sealed partial class DownhillRun
     }
 
     void OnDestroy(){
+        sound?.Dispose();
+        weather?.Dispose();
+        wake?.Dispose();
+        if (disc) Destroy(disc);
+        if (trailSign) Destroy(trailSign);
+        if (courseMaterial) Destroy(courseMaterial);
         wreck?.Dispose();
         foreach(var burst in mountBursts)burst?.Dispose();
         previewBurst?.Dispose();

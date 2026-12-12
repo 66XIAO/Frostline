@@ -63,6 +63,7 @@ public sealed class SnowWake
     void Upload(int first,int count)=>mesh.SetVertexBufferData(vertices,first*4,first*4,count*4,0,
         MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontNotifyMeshUsers);
 
+    public void Dispose(){Object.Destroy(mesh);Object.Destroy(ink);}
     public void Reset(){
         foreach(var s in strokes){s.touching=false;s.next=0;}
         System.Array.Clear(vertices,0,vertices.Length);

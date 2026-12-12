@@ -16,7 +16,7 @@ public sealed class MountainEncounters
     public float YetiPhase=>animals[1].StridePhase;
     public float AnimatedSoleLift(AlpineCourse course,Vector3 support,Quaternion surface){
         var rig=animals[Companion==Ride.Yeti?1:0];
-        return rig.Sole.ExtraLift(course,rig.Root,support,surface);
+        return rig.Sole ? rig.Sole.ExtraLift(course,rig.Root,support,surface) : 0;
     }
     public Vector3 YetiPaw(int limb)=>animals[1].PawPosition(limb);
     public int ContactCount=>animals[1].ContactCount;
@@ -63,8 +63,8 @@ public sealed class MountainEncounters
         this.course=course;
         Sled=AlpineModels.Place("RescueSled",mat,root,Vector3.zero);
         Sled.gameObject.SetActive(false);
-        animals[0]=new AnimalRig(false,root);
-        animals[1]=new AnimalRig(true,root);
+        animals[0]=new AnimalRig(false,root,mat);
+        animals[1]=new AnimalRig(true,root,mat);
         for(int layer=0;layer<clouds.Length;layer++){
             var m=new SnowMesh();var noise=new System.Random(85+layer);
             for(int i=-5;i<=5;i++){
@@ -79,7 +79,7 @@ public sealed class MountainEncounters
     }
     public void PinTrialGap() => Gap = 110f;
     public void Reset(long distance=0,float seconds=0,bool practice=false){
-        Companion=Ride.None;YetiProne=false;remaining[0]=remaining[1]=0;Gap=72;if(practice)PinTrialGap();clock=seconds;
+        Companion=Ride.None;YetiProne=false;runSpeed=0;remaining[0]=remaining[1]=0;Gap=72;if(practice)PinTrialGap();clock=seconds;
         runners[0]=distance+38;runners[1]=distance+(seconds>70?70:115);
         passes[0]=passes[1]=0;
     }

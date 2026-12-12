@@ -39,7 +39,7 @@ public static class LocalFeedbackCheck {
         bool fog=RenderSettings.fog;
         try{
             Bounds bounds=new Bounds(animal.position,Vector3.zero);
-            foreach(var skin in animal.GetComponentsInChildren<SkinnedMeshRenderer>())if(skin.enabled)bounds.Encapsulate(skin.bounds);
+            foreach(var skin in animal.GetComponentsInChildren<Renderer>())if(skin.enabled)bounds.Encapsulate(skin.bounds);
             foreach(var node in nodes)node.gameObject.layer=isolatedLayer;
             RenderSettings.fog=false;
             probe.clearFlags=CameraClearFlags.SolidColor;probe.backgroundColor=Color.green;probe.cullingMask=1<<isolatedLayer;
@@ -98,8 +98,7 @@ public static class LocalFeedbackCheck {
                 var leftPad=(Vector2)type.GetProperty("LeftPad",f).GetValue(run);
                 Check(!(bool)type.GetMethod("OrbitArea",f).Invoke(run,new object[]{leftPad+Vector2.right*55}),"Left stick drag starts outside camera input");
                 foreach(string cue in new[]{"UiPress","UiRelease","UiSnow"}){
-                    var clip=Resources.Load<AudioClip>("Audio/"+cue);
-                    Check(clip && clip.samples>1200,"Interface sound imported: "+cue);
+                    TrailCollectionCheck.CheckSound(cue);
                 }
                 void CheckRiders(MountainEncounters.Ride ride){
                     var place=course.ResortActive?"Chairlift":"Original course";
@@ -128,7 +127,7 @@ public static class LocalFeedbackCheck {
                     RideViewCheck.Run((Camera)Get("chase"),course,animals,Check);
                     RideViewCheck.Shadows((Camera)Get("chase"),ride,Check);
                     Capture((Camera)Get("chase"),"Builds/"+Application.version+"-"+(course.ResortActive?"resort":"original")+"-"+ride+".png");
-                    Note(place+" "+ride+": penguin palette and yeti coat verified");
+                    Note(place+" "+ride+": companion materials verified");
                 }
                 if(state=="audit") EngineeringCheck.Measure(run,course,animals,Note);
                 course.SetResort(false);float original=course.Ground(0,0);

@@ -8,11 +8,9 @@ static class RiderPostureCheck
     // the clip and procedural joints. The runtime queries its imported section.
     static float SkinHeight(Transform animal,Vector3 seat,Mesh baked){
         float highest=float.NegativeInfinity;
-        foreach(var skin in animal.GetComponentsInChildren<SkinnedMeshRenderer>()){
-            if(!skin.enabled || skin.name.StartsWith("Acc_") || skin.name.StartsWith("Prop_"))continue;
-            skin.BakeMesh(baked);
-            var vertices=baked.vertices;var tris=baked.triangles;
-            var matrix=animal.worldToLocalMatrix*skin.transform.localToWorldMatrix;
+        void Intersect(Transform transform, Mesh mesh) {
+            var vertices=mesh.vertices;var tris=mesh.triangles;
+            var matrix=animal.worldToLocalMatrix*transform.localToWorldMatrix;
             for(int i=0;i<vertices.Length;i++)vertices[i]=matrix.MultiplyPoint3x4(vertices[i]);
             for(int i=0;i<tris.Length;i+=3){
                 var a=vertices[tris[i]];var ab=vertices[tris[i+1]]-a;var ac=vertices[tris[i+2]]-a;var d=seat-a;
@@ -22,6 +20,13 @@ static class RiderPostureCheck
                 if(u>=-.0001f && v>=-.0001f && u+v<=1.0001f)highest=Mathf.Max(highest,a.y+u*ab.y+v*ac.y);
             }
         }
+        foreach(var skin in animal.GetComponentsInChildren<SkinnedMeshRenderer>()){
+            if(!skin.enabled || skin.name.StartsWith("Acc_") || skin.name.StartsWith("Prop_"))continue;
+            skin.BakeMesh(baked);
+            Intersect(skin.transform,baked);
+        }
+        foreach(var part in animal.GetComponentsInChildren<MeshFilter>())
+            if(part.name=="BearBody" || part.name=="BirdBody")Intersect(part.transform,part.sharedMesh);
         return highest;
     }
 

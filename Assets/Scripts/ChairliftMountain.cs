@@ -62,9 +62,13 @@ public sealed class ChairliftMountain : MonoBehaviour
         chase=camera;
         scenery=Resources.Load<Material>("ChairliftMaterial");
         var data=Resources.Load<TextAsset>("ChairliftMountain");
+        if(!data){BuildValley();return;}
         using(var reader=new BinaryReader(new MemoryStream(data.bytes))){
             if(reader.ReadInt32()!=0x31524d43)throw new InvalidDataException("Chairlift mountain format");
             columns=reader.ReadInt32();rows=reader.ReadInt32();
+            if(columns<2 || rows<(LastRow+StartZ-ZMin)/Step+1 ||
+                (long)columns*rows>reader.BaseStream.Length/5)
+                throw new InvalidDataException("Invalid height field dimensions");
             heights=new float[columns*rows];
             for(int i=0;i<heights.Length;i++)heights[i]=reader.ReadSingle();
             BuildSnow(reader.ReadBytes(heights.Length));
@@ -82,6 +86,52 @@ public sealed class ChairliftMountain : MonoBehaviour
             }
         }
     }
+    // Retain Height(), the original five-metre diagonal and the section translation.
+    // Both ends of the height field have enough padding for the blend beyond the village.
+    void BuildValley() {
+        columns=157; rows=279;
+        heights=new float[columns*rows];
+        var shades=new byte[heights.Length];
+        for(int j=0;j<rows;j++)for(int i=0;i<columns;i++) {
+            float z=ZMin-StartZ+j*Step,x=XMin+i*Step;
+            float lane=Mathf.Abs(x-TrailCenter(z));
+            float ridge=Mathf.Max(0,lane-16);
+            float rock=.58f+.15f*Mathf.Sin(z*.042f+x*.08f)+.19f*Mathf.Sin(z*.023f);
+            heights[j*columns+i]=333+SectionStep.y*z/RunLength+3*Mathf.Sin(z*.032f)+
+                1.2f*Mathf.Sin(z*.077f)+ridge*rock;
+            shades[j*columns+i]=(byte)Mathf.Clamp(245-1.65f*ridge+8*Mathf.Sin(x*.2f+z*.4f),96,255);
+        }
+        BuildSnow(shades);
+        var mat=new Material(Resources.Load<Shader>("SnowColor")){enableInstancing=SystemInfo.supportsInstancing};
+        scenery=mat;
+        ownsMaterial=true;
+        var rng=new System.Random(4007);
+        void Place(string id,float x,float z,float scale,bool solid=false) {
+            var point=new Vector3(x,Height(x,z)-.14f,z);
+            for(int copy=-1;copy<=1;copy++) {
+                var piece=AlpineModels.Place(id,mat,transform,point+copy*SectionStep);
+                piece.localScale=Vector3.one*scale;
+                if(!solid)continue;
+                var box=piece.GetComponent<MeshFilter>().sharedMesh.bounds;
+                solids.Add(new AlpineCourse.Solid(piece.localPosition+box.center*scale,
+                    box.size*scale+Vector3.up*3,0));
+            }
+        }
+        for(int z=FirstRow;z<LastRow;z+=10) {
+            float mid=TrailCenter(z);
+            for(int side=-1;side<=1;side+=2) {
+                float offset=rng.Next(21,54);
+                Place(rng.Next(2)==0?"SnowFirFar":"SnowSpruceFar",mid+side*offset,z,rng.Next(5,12));
+            }
+            if(z%50==0) {
+                Place("LiftTowerFar",mid+16,z,1);
+                Place("LiftCabinFar",mid+18,z,1);
+            }
+            if(z%100==0)Place("SummitChaletFar",mid-20,z,1);
+        }
+        Place("BaseChaletNear",33,815,1,true);
+    }
+    bool ownsMaterial;
     static Vector3 Vector(BinaryReader r)=>new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
     static Mesh ReadMesh(BinaryReader r){
         int count=r.ReadInt32(),indexCount=r.ReadInt32();
@@ -92,7 +142,9 @@ public sealed class ChairliftMountain : MonoBehaviour
         }
         var indices=new int[indexCount];
         for(int i=0;i<indexCount;i++)indices[i]=r.ReadInt32();
-        var mesh=new Mesh{name="Chairlift Kit geometry",vertices=vertices,normals=normals,colors32=colors,triangles=indices};
+        var mesh=new Mesh{name="Chairlift Kit geometry",
+            indexFormat=count>65535?IndexFormat.UInt32:IndexFormat.UInt16,
+            vertices=vertices,normals=normals,colors32=colors,triangles=indices};
         mesh.UploadMeshData(true);
         return mesh;
     }
@@ -159,6 +211,7 @@ public sealed class ChairliftMountain : MonoBehaviour
         }
     }
     void LateUpdate(){
+        if(!chase || batches.Count==0)return;
         GeometryUtility.CalculateFrustumPlanes(chase,planes);
         foreach(var batch in batches){
             if(!GeometryUtility.TestPlanesAABB(planes,batch.bounds))continue;
@@ -171,6 +224,7 @@ public sealed class ChairliftMountain : MonoBehaviour
         }
     }
     void OnDestroy(){
+        if(ownsMaterial && scenery)Destroy(scenery);
         if(models!=null)foreach(var mesh in models)if(mesh)Destroy(mesh);
         foreach(var mesh in snowTiles)Destroy(mesh);
     }

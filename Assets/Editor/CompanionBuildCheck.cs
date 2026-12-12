@@ -7,6 +7,7 @@ public static class CompanionBuildCheck
     [MenuItem("Frostline/Check companions and weather assets")]
     public static void Run()
     {
+        TrailCollectionCheck.Run();
         if(Resources.Load<Shader>("WeatherSky")==null)
             throw new Exception("Missing WeatherSky shader");
         GameObject root=new GameObject("Temporary companion verification");
@@ -71,6 +72,17 @@ public static class CompanionBuildCheck
     }
     internal static void CheckAppearance(Transform animal,bool yeti)
     {
+        if(!Resources.Load<GameObject>(yeti?"Riders/yeti":"Riders/slate-orange")){
+            var parts=animal.GetComponentsInChildren<MeshFilter>(true);
+            Expect(parts.Length==(yeti?5:3),animal.name+" articulated parts");
+            foreach(var part in parts) {
+                var r=part.GetComponent<MeshRenderer>();
+                var mesh=part.sharedMesh;
+                Expect(r && r.enabled && r.sharedMaterial && mesh && mesh.colors32.Length==mesh.vertexCount,
+                    animal.name+" painted mesh "+part.name);
+            }
+            return;
+        }
         var shader=Resources.Load<Shader>("Rider");
         var coat=Resources.Load<Texture2D>("Riders/T_Yeti_BaseColor");
         bool foundPalette=false;
@@ -97,6 +109,18 @@ public static class CompanionBuildCheck
 
     static void CheckLocomotion(Transform root,string modelName,string action)
     {
+        if(!Resources.Load<GameObject>("Riders/"+modelName)){
+            var rig=new AnimalRig(modelName=="yeti",root,root.GetComponentInChildren<MeshRenderer>().sharedMaterial);
+            try {
+                var limb=rig.PawPosition(0);
+                rig.Animate(.1f,false,true,0,15);
+                var tip=rig.PawPosition(0);
+                var parts=rig.Root.GetComponentsInChildren<MeshFilter>();
+                Expect((tip-limb).sqrMagnitude>.00001f ||
+                    Quaternion.Angle(parts[1].transform.localRotation,Quaternion.identity)>10,"Procedural "+action);
+            } finally { UnityEngine.Object.DestroyImmediate(rig.Root.gameObject); }
+            return;
+        }
         var model=root.GetComponentInChildren<Animation>(true).gameObject;
         var clip=Array.Find(Resources.LoadAll<AnimationClip>("Riders/"+modelName),item=>item.name==action);
         var bones=model.GetComponentsInChildren<SkinnedMeshRenderer>(true)[0].bones;
@@ -168,14 +192,19 @@ public static class CompanionBuildCheck
         }
         foreach(var name in new[]{"Window","Forest","AfterSnow"}){
             var track=Resources.Load<AudioClip>("Audio/"+name);
-            Expect(track && track.length>120 && track.loadType==AudioClipLoadType.Streaming,"Streamed score "+name);
+            if(track)Expect(track.length>120 && track.loadType==AudioClipLoadType.Streaming,"Streamed score "+name);
+            else TrailCollectionCheck.CheckSound(name);
         }
         var ensemble=Resources.Load<AudioClip>("Audio/HighPass");
-        Expect(ensemble && ensemble.channels==2 && ensemble.length>50 && ensemble.loadType==AudioClipLoadType.Streaming,"Ensemble soundtrack");
-        foreach(var name in new[]{"Palm","Push","Lift","Whirl","HeavyLanding","Lodge","Descent",
-            "BalloonPowder","BalloonSnap","BalloonThump","TrickFabric","TrickGrains","TrickWind"})
-            Expect(Resources.Load<AudioClip>("Audio/"+name),"Audio asset "+name);
-        foreach(var name in new[]{"SnowContact","WeatherSky","Rider","SnowColor","MountBurst"}){
+        if(ensemble)Expect(ensemble.channels==2 && ensemble.length>50 && ensemble.loadType==AudioClipLoadType.Streaming,"Ensemble soundtrack");
+        else TrailCollectionCheck.CheckSound("HighPass");
+        foreach(var name in new[]{"Palm","Push","Lift","HeavyLanding","Lodge","Descent","Carve","Wind","Edge",
+            "Avalanche","Paw","UiPress","UiRelease","UiSnow","Landing","Impact","Gate"})
+            TrailCollectionCheck.CheckSound(name);
+        foreach(var style in new[]{"Natural","Arcade","Cartoon"})
+        foreach(var cue in new[]{"Penguin","Yeti","Sled","Rotate","Settle","PenguinExit","YetiExit","SledBreak","Pole"})
+            TrailCollectionCheck.CheckSound(style+cue);
+        foreach(var name in new[]{"SnowContact","WeatherSky","Rider","SnowColor","MountBurst","CrystalSnow","RideShadowMask"}){
             var shader=Resources.Load<Shader>(name);
             Expect(shader && !ShaderUtil.ShaderHasError(shader),"Shader compilation "+name);
         }
@@ -184,6 +213,7 @@ public static class CompanionBuildCheck
         Expect(skier.max.y>1.6f && skier.max.y<1.85f && skier.size.z>2,"Racer metres and axes");
         Expect(Mathf.Abs(pole.max.y-2.5f)<.02f && pole.max.x>.8f && pole.min.x>-.12f,"Outward pennant");
         foreach(var pair in new[]{("slate-orange","SteerLeft"),("yeti","Jump")}){
+            if(!Resources.Load<GameObject>("Riders/"+pair.Item1))continue;
             var clips=Resources.LoadAll<AnimationClip>("Riders/"+pair.Item1);
             Expect(Array.Exists(clips,c=>c.name==pair.Item2 && c.length>.1f),"Author animation "+pair.Item1);
         }
@@ -269,7 +299,7 @@ public static class CompanionBuildCheck
     }
 
     static void CheckStormCycle(){
-        Expect(Resources.Load<Texture2D>("SnowCrystals")!=null && Resources.Load<Shader>("CrystalSnow")!=null,"Snow atlas and shader");
+        Expect(Resources.Load<Shader>("CrystalSnow")!=null,"Procedural crystal shader");
         Expect(MountainWeather.AutoIntensity(0,0)==0,"Clear start");
         float first=MountainWeather.AutoIntensity(720,36);
         float late=MountainWeather.AutoIntensity(1920,180);

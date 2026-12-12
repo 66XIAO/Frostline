@@ -13,8 +13,8 @@ public sealed class AlpineAudio
     readonly AudioClip ensemble,palm,push,takeoff,heavyLanding;
     bool heavyStep;
     public bool OriginalOnly{get;private set;}=PlayerPrefs.GetInt("scoreOriginal",0)!=0;
-    float musicLevel=PlayerPrefs.GetFloat("musicVolume",.52f);
-    float effectsLevel=PlayerPrefs.GetFloat("effectsVolume",.82f);
+    float musicLevel=Mathf.Clamp01(PlayerPrefs.GetFloat("musicVolume",.52f));
+    float effectsLevel=Mathf.Clamp01(PlayerPrefs.GetFloat("effectsVolume",.82f));
     float angle,master;
     int target,programme=-1;
     bool transportPaused,dark;
@@ -43,7 +43,18 @@ public sealed class AlpineAudio
         snow.clip=Load("Carve");wind.clip=Load("Wind");blade.clip=Load("Edge");rumble.clip=Load("Avalanche");
         snow.Play();wind.Play();blade.Play();rumble.Play();events.volume=effectsLevel;
     }
-    static AudioClip Load(string name)=>Resources.Load<AudioClip>("Audio/"+name);
+    readonly System.Collections.Generic.List<AudioClip> generated=new System.Collections.Generic.List<AudioClip>();
+    AudioClip Load(string name){
+        var clip=Resources.Load<AudioClip>("Audio/"+name);
+        if(clip)return clip;
+        clip=TrailSound.Create(name);
+        generated.Add(clip);
+        return clip;
+    }
+    public void Dispose(){
+        foreach(var clip in generated)Object.Destroy(clip);
+        generated.Clear();
+    }
 
     void CrossTo(AudioClip clip){
         for(int i=0;i<2;i++)if(decks[i].isPlaying && decks[i].clip==clip){target=i;return;}

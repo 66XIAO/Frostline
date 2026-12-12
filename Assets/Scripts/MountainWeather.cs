@@ -49,7 +49,6 @@ public sealed class MountainWeather
         sky=new Material(Resources.Load<Shader>("WeatherSky"));
         RenderSettings.skybox=sky;
         snow=new Material(Resources.Load<Shader>("CrystalSnow"));
-        snow.mainTexture=Resources.Load<Texture2D>("SnowCrystals");
         var go=new GameObject("Layered crystal snowfall");cloud=go.transform;cloud.SetParent(parent,false);
         mesh=MakeField();
         go.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -57,6 +56,11 @@ public sealed class MountainWeather
         renderer.sharedMaterial=snow;
         renderer.shadowCastingMode=ShadowCastingMode.Off;
         renderer.receiveShadows=false;
+    }
+
+    public void Dispose(){
+        if(RenderSettings.skybox==sky)RenderSettings.skybox=null;
+        Object.Destroy(sky);Object.Destroy(snow);Object.Destroy(mesh);
     }
 
     static Mesh MakeField(){

@@ -28,7 +28,8 @@ public sealed class AnimalRig
     public int ContactCount=>4;
     public float ContactPhase(int limb)=>SprintContacts[limb];
 
-    public AnimalRig(bool isYeti,Transform parent)
+    readonly TrailCompanion trail;
+    public AnimalRig(bool isYeti,Transform parent,Material material)
     {
         yeti=isYeti;
         Root=new GameObject(yeti?"Frostback yeti":"Emperor penguin").transform;
@@ -36,7 +37,14 @@ public sealed class AnimalRig
         string path=yeti?"Riders/yeti":"Riders/slate-orange";
         facing=new GameObject("Downhill alignment").transform;
         facing.SetParent(Root,false);
-        model=UnityEngine.Object.Instantiate(Resources.Load<GameObject>(path),facing,false);
+        var source=Resources.Load<GameObject>(path);
+        if(!source) {
+            trail=new TrailCompanion(yeti,facing,material);
+            paws=trail.Limbs;
+            Animate(0,false,false,0);
+            return;
+        }
+        model=UnityEngine.Object.Instantiate(source,facing,false);
         Sole=model.GetComponent<RiderSole>();
         back=model.GetComponent<RiderBack>();
         var playback=model.GetComponent<Animation>();
@@ -64,7 +72,7 @@ public sealed class AnimalRig
             skin.enabled=!hidden;
             if(hidden) continue;
             skin.updateWhenOffscreen=true;
-            if(!yeti) continue;
+            if(!yeti || !coat) continue;
             var materials=skin.sharedMaterials;
             for(int i=0;i<materials.Length;i++){
                 if(materials[i].name!="Fur" && materials[i].name!="Skin")continue;
@@ -83,6 +91,16 @@ public sealed class AnimalRig
     public void Animate(float clock,bool riding,bool air,float edge,float speed=8f,bool stacked=false,
                         float jumpFrame=-1,float tuck=0,float twist=0,bool prone=false,int fallStyle=0)
     {
+        if(trail!=null) {
+            bool reset=clock<lastClock;
+            float delta=Mathf.Clamp(clock-lastClock,0,.1f);
+            lastClock=clock;
+            float cadence=Mathf.Lerp(1.65f,2.65f,Mathf.InverseLerp(5,50,speed));
+            StridePhase=reset?0:Mathf.Repeat(StridePhase+delta*cadence,1);
+            trail.Animate(clock,StridePhase,reset?1:delta,edge,air,stacked,prone,tuck,twist,SprintContacts);
+            Saddle=trail.Seat;
+            return;
+        }
         string move;
         if(yeti && prone)move="Belly";
         else if(stacked)move=yeti?"Passenger":"Slide";

@@ -9,6 +9,7 @@ public sealed partial class DownhillRun : MonoBehaviour
     Quaternion launchRotation;
     float launchFov;
     Stage stage,resumeStage;
+    Material courseMaterial;
     AlpineCourse course;
     MountainWeather weather;
     GateContact gateContact;
@@ -72,7 +73,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         RenderSettings.fogStartDistance=90;RenderSettings.fogEndDistance=265;
         RenderSettings.fogColor=new Color(.90f,.85f,.78f);
 
-        var mat=new Material(Resources.Load<Shader>("SnowColor"));
+        var mat=courseMaterial=new Material(Resources.Load<Shader>("SnowColor")){enableInstancing=SystemInfo.supportsInstancing};
         course=new AlpineCourse(mat,transform);encounters=new MountainEncounters(mat,transform,course);
         wake=new SnowWake(transform,course);
         pivot=new GameObject("Centre of mass").transform;pivot.SetParent(transform,false);
@@ -98,9 +99,9 @@ public sealed partial class DownhillRun : MonoBehaviour
     void Panorama(float dt){
         panorama+=dt*.13f;
         Vector3 focus=course.At(x,z)+Vector3.up*1.2f;
-        Vector3 eye=focus+new Vector3(0,3.6f+Mathf.Cos(panorama)*.6f,-7+2*Mathf.Cos(panorama));
+        Vector3 eye=focus+new Vector3(2.35f*Mathf.Sin(panorama),3.2f+.42f*Mathf.Cos(panorama),-6.4f+1.2f*Mathf.Cos(panorama));
         eye.y=Mathf.Max(eye.y,course.Ground(eye.x,eye.z)+1.2f);
-        chase.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus+Vector3.forward*3-eye));
+        chase.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(focus+Vector3.forward*1.5f-Vector3.up*.19f-eye));
         chase.fieldOfView=48;
     }
     void Launch(){
@@ -130,7 +131,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         origin=checkpoint/cycle*cycle;z=checkpoint-origin;course.Stream(origin,z);x=course.Center(z);h=vy=steer=dip=0;grace=1.1f;speed=13;
         velocity = new Vector2(0, speed);
         heading = impactCompression = recovery = simulationTime = 0;
-        onIce = false;
+        onIce = braking = false;
         airborne=fallen=insideSolid=false;struggles=0;polePhase=poleStrength=0;
         ClearTrick();ResetRideLoss();score=checkpointScore;gates=checkpointGates;combo=0;
         foreach(var marker in course.markers){
@@ -458,7 +459,7 @@ public sealed partial class DownhillRun : MonoBehaviour
         // thigh radius above it while the skier's soles stay on the ski bindings.
         rider.localPosition=mounted?new Vector3(0,(solo?.14f:.105f)-.84f,.09f):Vector3.down*hipHeight;
         athlete.Sample(ride,steer,Mathf.Clamp01(speed/35),time,poseLean,poseMobility,tuck,twist,reach,
-            crouch,airborne,fallen,struggles,fallStyle,polePhase,poleStrength,dt,course);
+            crouch,airborne,fallen,struggles,fallStyle,polePhase,poleStrength,dt,course,braking,charging?jumpStroke:0,grab);
         encounters.MountPose(pivot,supportToPivot,seat);
         orbit.Frame(chase,course,p+Vector3.up*h,ride,seat.y,speed,dt,snap);
     }

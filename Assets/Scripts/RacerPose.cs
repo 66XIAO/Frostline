@@ -1,10 +1,12 @@
 using UnityEngine;
 
-// The rigid pieces retain the original Blender cloth, boot, glove and pole shapes.
+// Solve the skier in the moving snow frame. Only the rigid pieces move, never the ski contact patch.
 public sealed class RacerPose
 {
     public readonly Transform Root;
-    readonly Transform torso,skis,seated;
+    readonly Transform torso,skis,seated,head,scarf;
+    float pelvisEdge,shoulderEdge,lookEdge,flex,brakeLoad,grabWeight;
+    MountainEncounters.Ride previousRide;
     readonly Side[] sides=new Side[2];
     float fallAmount,recoveryStage;
     bool wasFallen;
@@ -65,16 +67,28 @@ public sealed class RacerPose
         seated=AlpineModels.Place("RaceSeatedLegs",mat,Root,Vector3.zero);
         torso=Joint("Hips",Root,HipCentre);
         AlpineModels.Place("RaceTorso",mat,torso,-HipCentre);
+        if(!AlpineModels.OriginalOutfit) {
+            var neck=new Vector3(0,1.446f,.137f);
+            head=Joint("Gaze",torso,neck-HipCentre);
+            AlpineModels.Place("RaceHelmet",mat,head,-neck);
+            var knot=new Vector3(-.158f,1.393f,-.046f);
+            scarf=Joint("Scarf knot",torso,knot-HipCentre);
+            AlpineModels.Place("RaceScarf",mat,scarf,-knot);
+        }
         sides[0]=new Side(-1,Root,mat);sides[1]=new Side(1,Root,mat);
     }
 
     // Solve both rigid segments without scaling boots, skis or pole shafts.
     static Vector3 Limb(Segment upper,Segment lower,Vector3 start,Vector3 goal,Vector3 bend,Quaternion frame){
-        Vector3 direction=(goal-start).normalized;
+        var direction=(goal-start).normalized;
+        if(direction.sqrMagnitude<.5f)direction=frame*Vector3.down;
+        var pole=Vector3.ProjectOnPlane(bend,direction);
+        if(pole.sqrMagnitude<.00001f)
+            pole=Vector3.Cross(direction,Mathf.Abs(direction.y)>.9f?Vector3.forward:Vector3.up);
         float a=upper.Length,b=lower.Length;
         float length=Mathf.Clamp(Vector3.Distance(start,goal),Mathf.Abs(a-b)+.0001f,a+b-.0001f);
         float along=(a*a+length*length-b*b)/(2*length);
-        Vector3 middle=start+direction*along+Vector3.ProjectOnPlane(bend,direction).normalized*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
+        Vector3 middle=start+direction*along+pole.normalized*Mathf.Sqrt(Mathf.Max(0,a*a-along*along));
         Vector3 end=start+direction*length;
         upper.Aim(start,middle,frame);lower.Aim(middle,end,frame);
         return end;
@@ -82,9 +96,22 @@ public sealed class RacerPose
 
     public void Sample(MountainEncounters.Ride ride,float edge,float pace,float clock,float lean,float mobility,
         float tuck,float twist,float reach,float compression,bool airborne,bool fallen,int struggles,int style,
-        float phase,float strength,float dt,AlpineCourse course)
+        float phase,float strength,float dt,AlpineCourse course,
+        bool brake=false,float charge=0,bool grab=false)
     {
         bool mounted=ride!=MountainEncounters.Ride.None;
+        // Independent time constants let the gaze lead a reversal, followed by the hips
+        // and then the shoulders. A respawn or mount change has no inherited momentum.
+        bool reset=dt>=.5f || ride!=previousRide;
+        previousRide=ride;
+        float Follow(float from,float to,float rate)=>reset?to:Mathf.Lerp(from,to,1-Mathf.Exp(-rate*dt));
+        float target=fallen?0:Mathf.Clamp(edge,-1,1);
+        lookEdge=Follow(lookEdge,target,29);
+        pelvisEdge=Follow(pelvisEdge,target,16);
+        shoulderEdge=Follow(shoulderEdge,target,9);
+        flex=Follow(flex,Mathf.Clamp01(airborne?tuck:charge),19);
+        brakeLoad=Follow(brakeLoad,brake && !airborne && !fallen?1:0,12);
+        grabWeight=Follow(grabWeight,grab && airborne && !mounted?1:0,24);
         if(fallen && !wasFallen)recoveryStage=0;
         if(dt>=.5f || mounted){fallAmount=fallen?1:0;recoveryStage=struggles;}
         fallAmount=Mathf.MoveTowards(fallAmount,fallen?1:0,dt*(fallen?6:3.2f));
@@ -94,10 +121,11 @@ public sealed class RacerPose
         seated.gameObject.SetActive(mounted);
         float rhythm=Mathf.Sin(clock*4.1f),sway=Mathf.Sin(clock*2.7f+.6f);
         float push=Mathf.Sin(Mathf.PI*Mathf.InverseLerp(.22f,.60f,phase))*strength;
-        float load=mounted?0:compression+.025f*mobility*(1+rhythm)*pace+.055f*push;
+        float load=mounted?0:Mathf.Min(.345f,compression+.025f*mobility*(1+rhythm)*pace+.055f*push
+            +mobility*(.145f*flex+.082f*brakeLoad+.048f*Mathf.Abs(pelvisEdge)));
         Vector3 localUp=Root.InverseTransformDirection(Vector3.up);
-        Vector3 hip=HipCentre+new Vector3(mounted?0:Mathf.Clamp(localUp.x*.27f,-.14f,.14f)-edge*.075f*mobility,
-            -load,-load*.26f);
+        Vector3 hip=HipCentre+new Vector3(mounted?0:Mathf.Clamp((airborne?0:localUp.x*.27f)+pelvisEdge*.177f*mobility,-.22f,.22f),
+            -load,-load*.26f-(mounted?0:brakeLoad*.078f*mobility));
         float rise=Mathf.Clamp01(recoveryStage*.5f);
         var lowHip=new Vector3(style==2?.085f:0,Mathf.Lerp(.23f,.46f,rise),Mathf.Lerp(.30f,.04f,rise));
         torso.localPosition=Vector3.Lerp(hip,lowHip,fallAmount);
@@ -106,23 +134,34 @@ public sealed class RacerPose
             var heading=Vector3.ProjectOnPlane(Root.forward,Vector3.up);
             if(heading.sqrMagnitude>.001f)frame=Quaternion.Slerp(Root.rotation,Quaternion.LookRotation(heading),.9f*(1-fallAmount));
         }
-        Quaternion upright=frame*Quaternion.Euler(lean+mobility*(rhythm*1.5f+pace*3)+tuck*18+push*13,
-            edge*mobility*7+twist*14,-edge*mobility*9);
+        float pitch=lean+mobility*(rhythm*1.5f+pace*3+flex*13-brakeLoad*9)+tuck*18+push*13;
+        float yaw=(lookEdge*8-shoulderEdge*17)*mobility+twist*24;
+        float bank=(mounted?14:23)*shoulderEdge*mobility;
+        Quaternion upright=frame*Quaternion.Euler(pitch,yaw,-bank);
         var down=Root.rotation*Quaternion.Euler(Mathf.Lerp(style==1?72:82,28,rise),style==2?9:0,style==2?-11:style==1?5:0);
         torso.rotation=Quaternion.Slerp(upright,down,fallAmount);
+        if(head) {
+            float weight=1-fallAmount;
+            head.localRotation=Quaternion.Euler(-pitch*.52f*weight-24*fallAmount,
+                (lookEdge*25*mobility-yaw*.52f)*weight,bank*.66f*weight);
+            scarf.localRotation=Quaternion.Euler(-pitch*.73f+pace*(9+6*rhythm),
+                32*shoulderEdge*mobility+pace*9*sway,12*rhythm*pace);
+        }
+        Quaternion pelvis=Root.rotation*Quaternion.Euler(0,pelvisEdge*mobility*11*(1-fallAmount),
+            -pelvisEdge*mobility*6*(1-fallAmount));
         foreach(var leg in sides){
             float s=leg.sign;
-            Vector3 hipJoint=torso.position+Root.rotation*(leg.hip-HipCentre);
+            Vector3 hipJoint=torso.position+pelvis*(leg.hip-HipCentre);
             var ankle=leg.ankle;
             if(mounted){
                 bool sled=ride==MountainEncounters.Ride.Both;
                 float width=sled?.32f:ride==MountainEncounters.Ride.Yeti?.60f:.52f;
-                ankle=HipCentre+new Vector3(s*width,-(sled?.48f:.42f),sled?.38f:.15f+.05f*tuck);
+                ankle=HipCentre+new Vector3(s*width,-(sled?.262f:.42f),sled?.595f:.15f+.05f*tuck);
             }
-            var kneeHint=new Vector3(s*(mounted?1.2f:.18f+.25f*Mathf.Abs(edge)),.12f,1);
+            var kneeHint=new Vector3(mounted?s*(ride==MountainEncounters.Ride.Both?.45f:1.2f):s*.18f+mobility*(pelvisEdge*.54f+s*.48f*brakeLoad),.12f,1);
             var foot=Limb(leg.thigh,leg.shin,hipJoint,Root.TransformPoint(ankle),Root.rotation*kneeHint,Root.rotation);
             leg.boot.SetPositionAndRotation(foot,Root.rotation*Quaternion.Euler(mounted?12:0,mounted?s*12:0,0));
-            PoseArm(leg,mounted,edge,mobility,rhythm,sway,tuck,reach,fallAmount,rise,style,phase,strength,course);
+            PoseArm(leg,mounted,shoulderEdge,mobility,rhythm,sway,tuck,reach,fallAmount,rise,style,phase,strength,course);
         }
     }
 
@@ -134,6 +173,11 @@ public sealed class RacerPose
         Vector3 usual=torso.TransformPoint(arm.hand-HipCentre+
             new Vector3(s*(.08f*reach+.035f*mobility*sway),.06f*mobility*(s*edge+rhythm)-.08f*tuck,
                 mounted?.12f+.07f*tuck:0));
+        float outside=Mathf.Max(0,-s*edge);
+        usual+=Root.rotation*new Vector3(s*(.184f*outside+.115f*brakeLoad+.196f*reach),
+            .157f*outside+.164f*reach,.126f*outside-.087f*flex)*mobility;
+        if(s>0 && grabWeight>.001f)
+            usual=Vector3.Lerp(usual,Root.TransformPoint(new Vector3(.292f,.133f,.221f)),grabWeight);
         float cycle=Mathf.Repeat(phase-.22f,1);
         float sweep=cycle<.38f?Mathf.SmoothStep(0,1,cycle/.38f):1-Mathf.SmoothStep(0,1,(cycle-.38f)/.62f);
         var drive=shoulder+Root.rotation*new Vector3(s*.20f,Mathf.Lerp(.02f,-.49f,sweep),Mathf.Lerp(.42f,-.32f,sweep));
@@ -175,7 +219,7 @@ public sealed class RacerPose
             float floor=course.SnowHeight(tip.x,tip.z)+.04f;
             if(tip.y<floor){
                 float dy=Mathf.Clamp(floor-grip.y,-length,length);
-                tip=grip+Vector3.up*dy+Vector3.ProjectOnPlane(tip-grip,Vector3.up).normalized*Mathf.Sqrt(length*length-dy*dy);
+                tip=grip+Vector3.up*dy+Vector3.ProjectOnPlane(tip-grip,Vector3.up).normalized*Mathf.Sqrt(Mathf.Max(0,length*length-dy*dy));
             }
         }
         arm.pole.Aim(grip,tip,Root.rotation);

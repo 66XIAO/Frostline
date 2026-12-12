@@ -15,6 +15,7 @@ public sealed class AlpineCourse
     readonly Material material,snowReceiver;
     readonly Transform root;
     long lastChunk=long.MinValue, origin;
+    int detailCell=int.MinValue;
 
     public enum Feature { Boulder, Log, Barrier, Ice, Gate, Kicker }
     public struct Solid {
@@ -246,7 +247,10 @@ public sealed class AlpineCourse
     {
         if(ResortActive)return;
         long centerChunk=newOrigin/ChunkSize+Mathf.FloorToInt(z/ChunkSize);
-        if(centerChunk==lastChunk && origin==newOrigin)return;
+        if(centerChunk==lastChunk && origin==newOrigin) {
+            if(detailCell!=Mathf.FloorToInt(z/8))RefreshDetail(centerChunk,z);
+            return;
+        }
         float shift=origin-newOrigin;
         if(shift!=0){
             foreach(var go in chunks.Values) go.transform.position+=new Vector3(0,-MeanGrade*shift,shift);
@@ -271,10 +275,15 @@ public sealed class AlpineCourse
             rng=new System.Random(unchecked((int)(key*7919L+1864)));
             chunks.Add(key,MakeChunk(start));
         }
-        foreach(var entry in chunks)entry.Value.SetNear(System.Math.Abs(entry.Key-centerChunk)<=1);
+        RefreshDetail(centerChunk,z);
+    }
+
+    void RefreshDetail(long centerChunk,float z){
+        detailCell=Mathf.FloorToInt(z/8);
+        foreach(var entry in chunks)entry.Value.SetNear(System.Math.Abs(entry.Key-centerChunk)<=1,z);
         foreach(var marker in markers){
             if(marker.kind!=Feature.Gate)continue;
-            var mesh=AlpineModels.Get(marker.gateModel+(Mathf.Abs(marker.z-z)<150 ? "Near" : "Far"));
+            var mesh=AlpineModels.Get(marker.gateModel+(Mathf.Abs(marker.z-z)<45 ? "Near" : "Far"));
             marker.leftPole.GetComponent<MeshFilter>().sharedMesh=mesh;
             marker.rightPole.GetComponent<MeshFilter>().sharedMesh=mesh;
         }
@@ -363,7 +372,7 @@ public sealed class AlpineCourse
                 if(IsSheer(z) && LipDistance(z)==-14) CliffLandmark(scenery,z,false);
                 if(IsSheer(z) && LipDistance(z)==3) CliffLandmark(scenery,z,true);
                 if(pattern%40==0 && (pattern/400)%3==1) Lift(m,scenery,z);
-                if(distance==0) Arch(m,z,0,10,5,Teal);
+                if(distance==0) Arch(m,z-12,0,10,6,Teal);
                 if(pattern%24==0)
                     for(int s=-1;s<=1;s+=2)
                     {
